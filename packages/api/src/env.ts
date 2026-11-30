@@ -62,10 +62,6 @@ export const EnvSchema = z
     VAPID_PRIVATE_KEY: optionalSecret,
     /** `mailto:` ou URL de contato exigido pelos serviços de push (ex.: `mailto:suporte@novaarena.gg`). */
     VAPID_SUBJECT: z.string().regex(/^(mailto:|https:\/\/)/, 'Use mailto: ou https://').optional(),
-    GOOGLE_CLIENT_ID: optionalSecret,
-    GOOGLE_CLIENT_SECRET: optionalSecret,
-    DISCORD_CLIENT_ID: optionalSecret,
-    DISCORD_CLIENT_SECRET: optionalSecret,
     /** Bot do Discord (issue 121). Sem as três, o módulo fica desligado (`discordConfigured`). */
     DISCORD_APP_ID: z.string().regex(/^\d{5,25}$/, 'Use o Application ID (só números).').optional(),
     /** Chave pública da aplicação (hex, 32 bytes): confere a assinatura Ed25519 das interações. */

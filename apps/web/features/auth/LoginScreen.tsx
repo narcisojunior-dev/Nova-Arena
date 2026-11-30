@@ -12,21 +12,18 @@ import { useT } from '@/shared/i18n/react';
 import { useLogin, useSession } from '@/shared/session/useSession';
 import { AuthHeader, AuthSkeleton, FormAlert, textLink } from './AuthParts';
 import { messages } from './messages';
-import { oauthErrorMessage } from './oauthErrors';
 import { safeNext, withNext } from './safeNext';
-import { SocialButtons } from './SocialButtons';
 import { TwoFactorStep } from './TwoFactorStep';
 
 /**
  * `/entrar`: e-mail + senha, com volta para a página de origem (`?next=`). Para quem tem a verificação em duas
- * etapas ativa, a senha leva ao passo do código (`?etapa=codigo` quando chega do login social).
+ * etapas ativa, a senha leva ao passo do código (`?etapa=codigo`).
  */
 export function LoginScreen() {
   const t = useT(messages, 'LoginScreen');
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get('next'));
-  const socialError = oauthErrorMessage(params.get('erro'));
   const { user, isLoading } = useSession();
   const login = useLogin();
   const [step, setStep] = useState<'password' | 'code'>(params.get('etapa') === 'codigo' ? 'code' : 'password');
@@ -73,7 +70,7 @@ export function LoginScreen() {
       <AuthHeader title={t('titulo')} description={t('descricao')} />
 
       <form noValidate className="flex flex-col gap-4" onSubmit={handleSubmit(submit)}>
-        {login.isError ? <FormAlert>{errorMessage(login.error)}</FormAlert> : expired ? <FormAlert>{expired}</FormAlert> : socialError && <FormAlert>{socialError}</FormAlert>}
+        {login.isError ? <FormAlert>{errorMessage(login.error)}</FormAlert> : expired && <FormAlert>{expired}</FormAlert>}
         <Input label={t('email')} type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} error={errors.email?.message} {...emailField} />
         <div className="flex flex-col gap-1.5">
           <Input label={t('senha')} type="password" autoComplete="current-password" error={errors.password?.message} {...passwordField} />
@@ -85,14 +82,6 @@ export function LoginScreen() {
           {t('entrar')}
         </Button>
       </form>
-
-      <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-muted">
-        <span className="h-px flex-1 bg-border" aria-hidden />
-        {t('ou')}
-        <span className="h-px flex-1 bg-border" aria-hidden />
-      </div>
-
-      <SocialButtons next={next} onSignedIn={() => router.replace(next)} />
 
       <p className="text-center text-sm text-muted">
         {t('semConta')}{' '}

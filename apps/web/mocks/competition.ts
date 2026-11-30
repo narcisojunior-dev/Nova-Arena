@@ -11,10 +11,13 @@ import {
   createStageState,
   getMatchStatus,
   isStageComplete,
+  expandToPlayers,
   type Entrant,
   type MatchNode,
   type QualificationRule,
+  type QualifiedEntrant,
   type ResultEntry,
+  type RosterPlayer,
   type Rule,
   type StageConfig as EngineConfig,
   type StageState,
@@ -189,6 +192,43 @@ function namesFor(tournamentId: string): Map<string, Named> {
   }
   return map;
 }
+/**
+ * Fase em outro modo de jogo (RN-19): os titulares dos squads classificados viram os participantes da fase
+ * individual. Devolve os participantes e as "inscrições de fase" (`STAGE_ENTRANT`) que a confirmação do avanço grava.
+ */
+export function expandQualifiedMock(qualified: QualifiedEntrant[]): { entrants: Entrant[]; players: DbRegistration[] } {
+  const d = db();
+  const rosters = new Map<string, RosterPlayer[]>();
+  for (const q of qualified) {
+    const r = d.registrations.find((x) => x.id === q.entrantId);
+    if (!r?.teamId) continue;
+    const players: RosterPlayer[] = [
+      ...r.members.filter((m) => !m.isSub && m.confirmedAt !== null).map((m) => ({ key: `u:${m.userId}`, name: d.users.find((u) => u.id === m.userId)?.nickname ?? 'Jogador' })),
+      ...(r.guests ?? []).filter((g) => !g.isSub).map((g) => ({ key: `g:${g.id}`, name: g.name })),
+    ];
+    if (players.length > 0) rosters.set(r.id, players);
+  }
+  const entrants = expandToPlayers(qualified, (id) => rosters.get(id), (parent, key) => `${parent}:${key}`);
+  const known = new Set(rosters.keys());
+  const players = entrants
+    .filter((e) => !known.has(e.id) && e.id.includes(':'))
+    .map<DbRegistration>((e) => ({
+      id: e.id,
+      tournamentId: qualified[0] ? (d.registrations.find((x) => x.id === qualified[0]?.entrantId)?.tournamentId ?? '') : '',
+      userId: null,
+      teamId: null,
+      importedName: e.name ?? 'Jogador',
+      importedTag: null,
+      status: 'STAGE_ENTRANT',
+      seed: null,
+      statusReason: null,
+      members: [],
+      reservedUntil: null,
+      createdAt: nowIso(),
+    }));
+  return { entrants, players };
+}
+
 export function entrantsFrom(registrations: DbRegistration[]): Entrant[] {
   return registrations.map((r) => {
     const view = toRegistration(r);

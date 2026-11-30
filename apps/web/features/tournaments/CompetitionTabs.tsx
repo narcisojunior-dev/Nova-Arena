@@ -83,7 +83,8 @@ function StageContent({ tournament, stage }: { tournament: Tournament; stage: St
   const standings = useStandings(stage.id);
   const me = viewer.registration?.id ?? null;
   const elimination = isEliminationFormat(stage.format);
-  const participantHeader = tournament.participantType === 'SOLO' ? t('jogador') : elimination || stage.format === 'ROUND_ROBIN' || stage.format === 'SWISS' ? t('equipe') : t('squad');
+  // Fase em outro modo (RN-19): quem joga é cada jogador dos squads classificados.
+  const participantHeader = tournament.participantType === 'SOLO' || stage.config.gameModeId ? t('jogador') : elimination || stage.format === 'ROUND_ROBIN' || stage.format === 'SWISS' ? t('equipe') : t('squad');
 
   if (bracket.isPending) return <BlockSkeleton label={t('carregandoChave')} />;
   if (bracket.isError) return <ErrorState title={t('erroChave')} description={errorMessage(bracket.error)} onRetry={() => void bracket.refetch()} />;

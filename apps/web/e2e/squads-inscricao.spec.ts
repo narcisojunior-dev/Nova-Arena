@@ -292,11 +292,12 @@ test.describe('inscrições', () => {
     await expect(panel(page).getByTestId('registration-status-text')).toContainText('na 1ª posição');
   });
 
-  test('falta de ID do jogo: informa ali mesmo e segue para a inscrição, sem sair da página', async ({ page }) => {
+  test('squad sem ID do jogo: o ID é opcional, dá para informar ali mesmo e a inscrição segue liberada', async ({ page }) => {
     // A Bianca não tem ID de Free Fire no seed.
     await visitAs(page, 'u_bianca', COPA_FF);
     await expect(panel(page).getByText('Falta o seu ID de Free Fire.')).toBeVisible();
-    await expect(panel(page).getByRole('button', { name: 'Inscrever squad' })).toHaveCount(0);
+    // Opcional: o botão de inscrever continua disponível mesmo sem o ID.
+    await expect(panel(page).getByRole('button', { name: 'Inscrever squad' })).toBeVisible();
     await panel(page).getByLabel('ID Free Fire').fill('12');
     await panel(page).getByLabel('Nick no jogo').fill('Bianca');
     await panel(page).getByRole('button', { name: 'Salvar meu ID de Free Fire' }).click();

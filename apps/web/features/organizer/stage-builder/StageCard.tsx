@@ -9,6 +9,7 @@ import { useT } from '@/shared/i18n/react';
 import { NumberField } from '../components/NumberField';
 import {
   changeStageFormat,
+  changeStageMode,
   configFieldsFor,
   defaultScoringModel,
   DEFAULT_TIEBREAKERS,
@@ -18,6 +19,7 @@ import {
   qualificationTypesFor,
   STAGE_FORMAT_ORDER,
   stageMatchType,
+  stageMode,
 } from '../lib/formats';
 import { BEST_OF_OPTIONS, describeQualification, SEEDING_INFO } from '../lib/labels';
 import type { StageFlow, StageIssue, StageIssueField } from '../validation';
@@ -89,7 +91,7 @@ function flowText(flow: StageFlow | undefined, isFirst: boolean): string | null 
 }
 
 /** Uma fase da linha do tempo: cabeçalho com ações e, aberta, todos os campos da fase. */
-export function StageCard<T extends StageInput>({ stage, index, total, flow, issues, game, mode, userId, nextStageName, locked, expanded, onToggle, onChange, onMove, onDuplicate, onRemove, sortable }: StageCardProps<T>) {
+export function StageCard<T extends StageInput>({ stage, index, total, flow, issues, game, mode: tournamentMode, userId, nextStageName, locked, expanded, onToggle, onChange, onMove, onDuplicate, onRemove, sortable }: StageCardProps<T>) {
   const t = useT(messages, 'StageCard');
   const baseId = useId();
   const { setNode, style: dragStyle, isDragging, handleProps } = sortable;
@@ -97,6 +99,10 @@ export function StageCard<T extends StageInput>({ stage, index, total, flow, iss
   const info = FORMAT_INFO[stage.format];
   const name = stage.name.trim() || t('faseNome', { n: index + 1 });
   const cfg = stage.config;
+  // Modo em que ESTA fase é jogada (RN-19): o do campeonato ou um individual com os jogadores dos squads classificados.
+  const mode = stageMode(game, tournamentMode, cfg);
+  const individualModes = tournamentMode.teamSize > 1 ? game.modes.filter((m) => m.teamSize === 1) : [];
+  const canChangeMode = index > 0 && individualModes.length > 0;
   const fields = configFieldsFor(stage.format, cfg);
   const issuesOf = (field: StageIssueField) => issues.filter((i) => i.field === field).map((i) => i.message);
   const setConfig = (patch: Partial<StageConfig>) => onChange({ ...stage, config: { ...cfg, ...patch } });
@@ -183,6 +189,22 @@ export function StageCard<T extends StageInput>({ stage, index, total, flow, iss
           {locked && <p className="rounded-md bg-neutral-soft px-3 py-2 text-sm text-neutral-soft-text">{t('travada')}</p>}
 
           <Input label={t('nomeDaFase')} value={stage.name} maxLength={60} error={issuesOf('name')[0]} onChange={(e) => onChange({ ...stage, name: e.target.value })} />
+
+          {canChangeMode && (
+            <Section title={t('modoDaFase')} description={t('modoDaFaseDescricao')}>
+              <Select
+                label={t('modoDaFaseCampo')}
+                value={cfg.gameModeId ?? ''}
+                options={[
+                  { value: '', label: t('mesmoModo', { modo: tournamentMode.name }) },
+                  ...individualModes.map((m) => ({ value: m.id, label: t('modoIndividual', { modo: m.name }) })),
+                ]}
+                hint={cfg.gameModeId ? t('modoIndividualHint', { modo: mode.name }) : undefined}
+                error={issuesOf('config').find((m) => m.includes('modo') || m.includes('Modo'))}
+                onChange={(e) => onChange(changeStageMode(stage, e.target.value || null, { game, tournamentMode, userId }))}
+              />
+            </Section>
+          )}
 
           <Section title={t('formato')} description={t('formatoDescricao', { jogo: game.name, modo: mode.name })}>
             <div role="radiogroup" aria-label={t('formatoAria', { nome: name })} className="grid gap-2 md:grid-cols-2">

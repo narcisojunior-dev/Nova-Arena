@@ -1,6 +1,6 @@
 /** Módulo `auth` da API simulada: cadastro, login, sessão, verificação de e-mail e recuperação de senha. */
 import { http } from 'msw';
-import { ChangeEmailInput, ChangePasswordInput, describeDevice, ForgotPasswordInput, LoginInput, OAuthProviderName, RegisterInput, ResetPasswordInput, SetPasswordInput, TwoFactorVerifyInput, VerifyEmailInput, weakPasswordReason } from '@nova/schemas';
+import { ChangeEmailInput, ChangePasswordInput, describeDevice, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput, TwoFactorVerifyInput, VerifyEmailInput, weakPasswordReason } from '@nova/schemas';
 import { db, nowIso, save, setSessionUserId, uid, type DbUser } from '../db';
 import { badRequest, body, conflict, currentUser, handle, HttpProblem, json, noContent, notFound, requireUser, url } from '../http';
 import { toMe } from '../views';
@@ -206,44 +206,6 @@ export const handlers = [
       return json({ ok: true });
     }),
   ),
-  // Jeitos de entrar (issue #68). O vínculo em si só acontece com a API real (é uma ida ao provedor).
-  http.get(
-    url('/me/oauth'),
-    handle(() => {
-      const user = requireUser();
-      return json({ hasPassword: user.password !== '', links: user.oauthLinks ?? [] });
-    }),
-  ),
-
-  http.delete(
-    url('/me/oauth/:provider'),
-    handle(({ params }) => {
-      const user = requireUser();
-      const provider = OAuthProviderName.parse(params.provider);
-      const links = user.oauthLinks ?? [];
-      if (!links.some((l) => l.provider === provider)) throw notFound('Vínculo');
-      if (user.password === '' && links.length === 1) {
-        throw new HttpProblem(409, 'Este é o único jeito de entrar na sua conta. Defina uma senha antes de desvincular.', 'LAST_LOGIN_METHOD');
-      }
-      user.oauthLinks = links.filter((l) => l.provider !== provider);
-      save();
-      return noContent();
-    }),
-  ),
-
-  http.post(
-    url('/me/password'),
-    handle(async ({ request }) => {
-      const user = requireUser();
-      const { password } = await body(request, SetPasswordInput);
-      assertNotWeak(password, { nickname: user.nickname, email: user.email });
-      if (user.password !== '') throw conflict('Sua conta já tem senha. Para trocar, informe a senha atual na troca de senha.', 'PASSWORD_ALREADY_SET');
-      user.password = password;
-      save();
-      return json({ ok: true });
-    }),
-  ),
-
   // Aparelhos, troca de senha e de e-mail (issue #69).
   http.get(
     url('/me/sessions'),

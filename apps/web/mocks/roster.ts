@@ -31,12 +31,6 @@ const confirmed = (r: DbRegistration) => r.members.filter((m) => m.confirmedAt !
 const squadName = (r: DbRegistration) => toRegistration(r).displayName;
 const teamOf = (r: DbRegistration) => (r.teamId ? db().teams.find((x) => x.id === r.teamId) : undefined);
 
-export function hasGameAccount(user: DbUser, t: DbTournament): boolean {
-  const game = db().games.find((g) => g.id === t.gameId);
-  if (!game || game.requiredAccountFields.length === 0) return true;
-  return user.gameAccounts.some((a) => a.gameId === game.id);
-}
-
 // ── Avisos ───────────────────────────────────────────────────────────
 export function notifyConfirmed(registrations: DbRegistration[]): void {
   for (const r of registrations) {
@@ -101,16 +95,15 @@ export function joinOpenRosters(user: DbUser, teamId: string): RosterJoin[] {
     const t = d.tournaments.find((x) => x.id === r.tournamentId);
     if (!t || !canCaptainEditRoster({ status: t.status, rosterLockAt: t.rosterLockAt })) continue;
     if (!rosterNeedsPlayers({ members: r.members.length, confirmedMembers: confirmed(r) }, modeOf(t))) continue;
-    const ok = hasGameAccount(user, t);
     try {
-      addToRoster(t, r, user, { confirmed: ok });
+      // Quem entra pelo link do squad já fica confirmado: o ID do jogo é opcional.
+      addToRoster(t, r, user, { confirmed: true });
     } catch (error) {
       if (error instanceof HttpProblem) continue;
       throw error;
     }
     const became = settleRosterStatus(t, r);
-    joined.push({ registrationId: r.id, tournamentId: t.id, tournamentName: t.name, tournamentSlug: t.slug, confirmed: ok });
-    if (!ok) notifyToConfirm(r, [user.id]);
+    joined.push({ registrationId: r.id, tournamentId: t.id, tournamentName: t.name, tournamentSlug: t.slug, confirmed: true });
     if (became) notifyConfirmed([r]);
   }
   save();
@@ -159,9 +152,6 @@ export function addMember(actor: Actor, t: DbTournament, r: DbRegistration, inpu
     const member = teamOf(r)?.members.find((m) => m.userId === user.id);
     if (!member) throw new HttpProblem(400, `${user.nickname} não faz parte do squad. Convide o jogador para o squad primeiro.`, 'NOT_A_MEMBER', { userId: 'Escolha um membro do squad.' });
     preferSub = member.isSub;
-  } else if (!hasGameAccount(user, t)) {
-    const game = db().games.find((g) => g.id === t.gameId);
-    throw conflict(`${user.nickname} ainda não informou o ID de ${game?.name ?? 'jogo'} em Minha conta. Sem ele, não dá para entrar no elenco.`, 'GAME_ACCOUNT_REQUIRED');
   }
   addToRoster(t, r, user, { confirmed: !actor.asCaptain, ...(preferSub !== undefined ? { preferSub } : {}) });
   const became = settleRosterStatus(t, r);
@@ -190,10 +180,6 @@ export function moveMember(actor: Actor, t: DbTournament, from: DbRegistration, 
   const user = findUser(userId);
   if (!member || !user) throw notFound('Jogador no elenco');
   if (teamOf(from)?.captainId === userId) throw conflict('Este jogador é o capitão do squad. Peça para ele passar a capitania antes de trocar de squad.', 'CAPTAIN_IN_ROSTER');
-  if (!hasGameAccount(user, t)) {
-    const game = db().games.find((g) => g.id === t.gameId);
-    throw conflict(`${user.nickname} ainda não informou o ID de ${game?.name ?? 'jogo'} em Minha conta. Sem ele, não dá para entrar no elenco.`, 'GAME_ACCOUNT_REQUIRED');
-  }
   const before = [...from.members];
   from.members = from.members.filter((m) => m.userId !== userId);
   try {

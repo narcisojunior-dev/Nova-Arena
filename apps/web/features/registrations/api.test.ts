@@ -204,7 +204,7 @@ describe('confirmação dos membros', () => {
     expect(db().registrations.find((r) => r.id === id)?.status).toBe('PENDING_APPROVAL');
   });
 
-  it('membro sem o ID do jogo não confirma (GAME_ACCOUNT_REQUIRED)', async () => {
+  it('membro de squad sem o ID do jogo confirma mesmo assim (o ID é opcional)', async () => {
     mutate((d) => {
       const u = d.users.find((x) => x.id === 'u_p01');
       if (u) u.gameAccounts = u.gameAccounts.filter((a) => a.gameId !== 'g_freefire');
@@ -212,8 +212,7 @@ describe('confirmação dos membros', () => {
     const id = await registerAlfa();
     as('u_p01');
     const res = await call('POST', `/registrations/${id}/confirm`);
-    expect(res.status).toBe(400);
-    expect(res.code).toBe('GAME_ACCOUNT_REQUIRED');
+    expect(res.status).toBe(200);
   });
 
   it('quem não está no elenco não confirma nem recusa', async () => {

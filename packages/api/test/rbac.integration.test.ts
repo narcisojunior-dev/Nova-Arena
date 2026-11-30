@@ -77,7 +77,6 @@ describe.skipIf(!url)('matriz RBAC (Postgres)', () => {
     // Rotas existentes.
     { label: 'GET /health (público)', route: () => '/health', expect: every(200) },
     { label: 'GET /me (visitante recebe null)', route: () => '/me', expect: every(200) },
-    { label: 'GET /me/oauth (logado)', route: () => '/me/oauth', expect: every(200, { visitante: 401 }) },
     // Áreas (sondas com os middlewares reais).
     { label: 'área Admin', route: () => '/_rbac/admin', expect: every(403, { visitante: 401, admin: 200, superAdmin: 200 }) },
     { label: 'área do organizador', route: () => '/_rbac/organizador', expect: every(403, { visitante: 401, organizadorA: 200, organizadorB: 200, admin: 200, superAdmin: 200 }) },

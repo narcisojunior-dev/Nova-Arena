@@ -262,7 +262,7 @@ export function registrationPendencies(r: PendencyInput, viewerId: string | null
   if (!active) return list;
 
   if (r.teamId && me && me.confirmedAt === null) list.push('Confirme sua participação');
-  if (me && !me.hasGameAccount) list.push('Informe seu ID do jogo');
+  if (me && !me.hasGameAccount && !r.teamId) list.push('Informe seu ID do jogo');
 
   const missing = r.teamId ? missingConfirmations(r) : 0;
   if (missing > 0) {

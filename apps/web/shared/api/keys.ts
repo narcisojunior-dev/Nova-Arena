@@ -104,7 +104,6 @@ export const keys = {
     manage: (id: string) => ['events', 'manage', id] as const,
   },
   twoFactor: ['two-factor'] as const,
-  loginMethods: ['login-methods'] as const,
   deviceSessions: ['device-sessions'] as const,
   // Pós-lançamento (issues 121 e 125)
   discord: { link: (tournamentId: string) => ['discord', 'link', tournamentId] as const },

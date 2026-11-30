@@ -177,7 +177,7 @@ competition.post('/stages/:id/confirm', async (c) => {
     await audited(tx, { action: 'BRACKET_CONFIRMED', entityType: 'Stage', entityId: stage.id, entityLabel: `${t.name} · ${stage.name}`, tournamentId: t.id, after: { seed: run.structure.seedUsed } });
 
     // Quem saiu depois da prévia e não foi substituído: desistente na chave (RN-06), com o histórico de cada W.O.
-    const gone = await tx.registration.findMany({ where: { id: { in: run.structure.entrants.map((e) => e.id) }, status: { not: 'CONFIRMED' } }, select: { id: true, status: true } });
+    const gone = await tx.registration.findMany({ where: { id: { in: run.structure.entrants.map((e) => e.id) }, status: { notIn: ['CONFIRMED', 'STAGE_ENTRANT'] } }, select: { id: true, status: true } });
     if (gone.length > 0) {
       const locked = await lockStage(tx, stage.id);
       const current = readRun(locked);
