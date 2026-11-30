@@ -45,14 +45,14 @@ e2e/             Playwright (fixtures.ts tem `test`, `expect`, `loginAs`, `waitF
 
 - Seletor **"Entrar como"** (canto inferior esquerdo): Bianca (participante), Lucas (capitão), Camila (organizadora verificada), Diego (organizador), Ana (admin), Rafael (super admin). Senha de todas as contas: `arena1234`.
 - Os dados ficam no `localStorage` do navegador. "Reiniciar dados" volta ao seed (`mocks/seed.ts`).
-- `NEXT_PUBLIC_API_MOCK`: `all` (padrão) · `none` · lista de módulos (`auth,games`). Ver "Modos da API" abaixo.
+- `NEXT_PUBLIC_API_MOCK`: `all` (padrão local em dev/teste) · `none` · lista de módulos (`auth,games`). Builds de produção sempre usam a API real. Ver "Modos da API" abaixo.
 
 ## Modos da API
 
 | Modo | `NEXT_PUBLIC_API_MOCK` | Onde | O que precisa |
 |---|---|---|---|
-| **Protótipo** (tudo simulado, dados no `localStorage`) | sem a variável, ou `all` | `pnpm dev` local, E2E do CI | nada |
-| **API real** | `none` | preview, staging e produção (desde a #102: `previewMockSetting()` em `mocks/handlers/index.ts` devolve `none`); local para testar contra o Postgres | Postgres com as migrations e a seed, e as variáveis do servidor |
+| **Protótipo** (tudo simulado, dados no `localStorage`) | `all` (padrão em dev/teste) | `pnpm dev` local, E2E do CI | nada |
+| **API real** | `none` (padrão em produção) | preview, staging e produção; local para testar contra o Postgres | Postgres com as migrations e a seed, e as variáveis do servidor |
 | Misto (só alguns módulos simulados) | lista, ex.: `realtime` | depuração | — |
 
 Com `none`, o MSW e o banco simulado nem são carregados no navegador (`MockGate` só importa os handlers sob demanda), o seletor "Entrar como" some e os atalhos do protótipo não existem.
@@ -193,3 +193,20 @@ Bot do Discord e chat por partida: `docs/notificacoes.md`. Módulos simulados no
 - **Fila pendente:** aparece em "Resultados pendentes de envio", na aba Partidas e resultados. O envio é sozinho quando a conexão volta, ou pelo botão.
 - **Conflito:** se outra pessoa já lançou o resultado, a API responde `CORRECTION_REASON_REQUIRED`. A tela mostra "Outra pessoa já lançou o resultado desta partida", com "Ver resultado atual" e "Descartar".
 - **Limitação:** a prova em imagem não sobe sem rede. O lançamento offline leva só os números.
+
+## Imagens dos jogos
+
+`public/jogos/<slug>.webp` (160 × 160 px) é a imagem de cada jogo do catálogo (`Game.coverUrl`, preenchida pela
+migration `20261125120000_imagens_dos_jogos` e pelos seeds). Só identificam o jogo ao lado do nome; a plataforma é
+independente e não afiliada às editoras (rodapé). Origem:
+
+| Jogo | Origem |
+|---|---|
+| Free Fire | Logotipo do site oficial (ff.garena.com), sobre fundo escuro |
+| Clash Royale | Ícone do app na App Store (Supercell) |
+| 8 Ball Pool | Ícone do app na App Store (Miniclip) |
+| eFootball | Emblema do Wikimedia Commons (`EFootball logo.svg`, domínio público), nas cores da marca |
+
+O ícone atual do Free Fire na loja é de uma parceria com outra marca e o do eFootball mostra atletas reais: por isso
+os dois usam o logotipo. Se uma editora pedir a troca ou a retirada, basta trocar o arquivo (ou limpar a imagem no
+Admin › Jogos: sem imagem, volta o emoji).

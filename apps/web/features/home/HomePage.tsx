@@ -1,19 +1,19 @@
 'use client';
 
 import type { TournamentSummary } from '@nova/schemas';
-import { Button, cn, EmptyState, ErrorState, Skeleton, StatusPill } from '@nova/ui';
+import { Button, cn, EmptyState, Skeleton, StatusPill } from '@nova/ui';
 import { ArrowRight, Gamepad2, Trophy } from 'lucide-react';
 import Link from 'next/link';
 import { UpcomingMatches } from '@/features/registrations/UpcomingMatches';
 import { listHref } from '@/features/tournaments/filters';
 import { slotsText, TournamentCard, TournamentCardSkeleton, TournamentGrid } from '@/features/tournaments/TournamentCard';
-import { errorMessage } from '@/shared/api/client';
 import { useGames } from '@/shared/api/hooks/games';
 import { useTournaments } from '@/shared/api/hooks/tournaments';
 import { useT } from '@/shared/i18n/react';
 import { formatDateTime } from '@/shared/lib/datetime';
 import { useSession } from '@/shared/session/useSession';
 import { messages } from './messages';
+import { GameIcon } from '@/shared/brand/GameIcon';
 
 const container = 'mx-auto w-full max-w-[1280px] px-4 md:px-6';
 
@@ -64,7 +64,7 @@ function Hero({ tournament, loading }: { tournament: TournamentSummary | undefin
               </h2>
               <div className="flex flex-col gap-1 text-sm md:text-base">
                 <p className="flex items-center gap-2">
-                  <span aria-hidden>{tournament.gameIcon}</span>
+                  <GameIcon icon={tournament.gameIcon} coverUrl={tournament.gameCoverUrl} className="size-6 rounded-sm bg-transparent" px={24} />
                   <span>
                     {tournament.gameName}
                     {tournament.modeName && t('modo', { modo: tournament.modeName })}
@@ -123,7 +123,7 @@ function GameShortcuts() {
         {games.data?.map((g) => (
           <li key={g.id}>
             <Link href={listHref({ game: g.slug })} className={chip}>
-              <span aria-hidden>{g.icon}</span>
+              <GameIcon icon={g.icon} coverUrl={g.coverUrl} className="size-6 rounded-sm bg-transparent" px={24} />
               {g.name}
             </Link>
           </li>
@@ -179,7 +179,16 @@ function Showcase({ id, title, query, exclude, moreHref, moreLabel, hideWhenEmpt
           ))}
         </TournamentGrid>
       ) : query.isError ? (
-        <ErrorState title={t('erro')} description={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+        <EmptyState
+          icon={<Trophy className="size-7" />}
+          title={t('erro')}
+          description={t('erroDescricao')}
+          action={
+            <Button variant="secondary" onClick={() => void query.refetch()}>
+              {t('tentarNovamente')}
+            </Button>
+          }
+        />
       ) : items.length === 0 ? (
         empty
       ) : (

@@ -1,18 +1,19 @@
 'use client';
 
-import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from '@nova/ui';
+import { Badge, Button, Card, EmptyState, Skeleton } from '@nova/ui';
 import { ArrowRight, Compass, Medal, Trophy } from 'lucide-react';
 import Link from 'next/link';
 import { listHref } from '@/features/tournaments/filters';
 import { FollowButton } from '@/features/tournaments/FollowButton';
 import { TournamentCard, TournamentCardSkeleton, TournamentGrid } from '@/features/tournaments/TournamentCard';
-import { ApiError, errorMessage } from '@/shared/api/client';
+import { ApiError } from '@/shared/api/client';
 import { useGame } from '@/shared/api/hooks/games';
 import { useTournaments } from '@/shared/api/hooks/tournaments';
 import { useT } from '@/shared/i18n/react';
 import { PageContainer } from '@/shared/layout/AreaShell';
 import { messages } from './messages';
 import { defaultScoringModels, matchTypeText, scoringLines, teamSizeText } from './scoringText';
+import { GameIcon } from '@/shared/brand/GameIcon';
 
 function NotFound() {
   const t = useT(messages, 'NotFound');
@@ -56,7 +57,16 @@ function OpenTournaments({ slug, gameId, name }: { slug: string; gameId: string;
           ))}
         </TournamentGrid>
       ) : open.isError ? (
-        <ErrorState title={t('erro')} description={errorMessage(open.error)} onRetry={() => void open.refetch()} />
+        <EmptyState
+          icon={<Trophy className="size-7" />}
+          title={t('erro')}
+          description={t('erroDescricao')}
+          action={
+            <Button variant="secondary" onClick={() => void open.refetch()}>
+              {t('tentarNovamente')}
+            </Button>
+          }
+        />
       ) : open.data.items.length === 0 ? (
         <EmptyState
           icon={<Trophy className="size-7" />}
@@ -104,7 +114,16 @@ export function GamePage({ slug }: { slug: string }) {
     return (
       <PageContainer narrow>
         <h1 className="sr-only">{t('jogo')}</h1>
-        <ErrorState title={t('erro')} description={errorMessage(game.error)} onRetry={() => void game.refetch()} />
+        <EmptyState
+          icon={<Compass className="size-7" />}
+          title={t('erro')}
+          description={t('erroDescricao')}
+          action={
+            <Button variant="secondary" onClick={() => void game.refetch()}>
+              {t('tentarNovamente')}
+            </Button>
+          }
+        />
       </PageContainer>
     );
   }
@@ -118,9 +137,7 @@ export function GamePage({ slug }: { slug: string }) {
     <PageContainer>
       <header className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="flex min-w-0 items-center gap-4">
-          <span className="flex size-16 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-4xl" aria-hidden>
-            {g.icon}
-          </span>
+          <GameIcon icon={g.icon} coverUrl={g.coverUrl} className="size-16 rounded-lg text-4xl" px={64} priority />
           <div className="min-w-0">
             <h1 className="text-xl break-words md:text-2xl">{g.name}</h1>
             <p className="text-sm text-muted">{t('plataforma', { plataforma: g.platform })}</p>

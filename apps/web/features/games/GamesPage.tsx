@@ -1,13 +1,13 @@
 'use client';
 
-import { Card, EmptyState, ErrorState, Skeleton } from '@nova/ui';
+import { Button, Card, EmptyState, Skeleton } from '@nova/ui';
 import { ChevronRight, Gamepad2 } from 'lucide-react';
 import Link from 'next/link';
-import { errorMessage } from '@/shared/api/client';
 import { useGames } from '@/shared/api/hooks/games';
 import { useT } from '@/shared/i18n/react';
 import { PageContainer } from '@/shared/layout/AreaShell';
 import { messages } from './messages';
+import { GameIcon } from '@/shared/brand/GameIcon';
 
 /** `/jogos`: grade dos jogos ativos do catálogo. */
 export function GamesPage() {
@@ -29,7 +29,16 @@ export function GamesPage() {
           ))}
         </ul>
       ) : games.isError ? (
-        <ErrorState title={t('erro')} description={errorMessage(games.error)} onRetry={() => void games.refetch()} />
+        <EmptyState
+          icon={<Gamepad2 className="size-7" />}
+          title={t('erro')}
+          description={t('erroDescricao')}
+          action={
+            <Button variant="secondary" onClick={() => void games.refetch()}>
+              {t('tentarNovamente')}
+            </Button>
+          }
+        />
       ) : games.data.length === 0 ? (
         <EmptyState
           icon={<Gamepad2 className="size-7" />}
@@ -47,9 +56,7 @@ export function GamesPage() {
             <li key={g.id}>
               <Link href={`/jogos/${g.slug}`} className="group block h-full rounded-lg">
                 <Card interactive className="flex h-full flex-col gap-3">
-                  <span className="flex size-14 items-center justify-center rounded-lg bg-accent-soft text-3xl" aria-hidden>
-                    {g.icon}
-                  </span>
+                  <GameIcon icon={g.icon} coverUrl={g.coverUrl} className="size-14 rounded-lg text-3xl" px={56} />
                   <div className="min-w-0">
                     <h2 className="text-lg group-hover:text-primary-text">{g.name}</h2>
                     <p className="text-sm text-muted">{g.platform}</p>
