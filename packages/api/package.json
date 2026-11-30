@@ -35,7 +35,7 @@
   },
   "devDependencies": {
     "@nova/config": "workspace:*",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.6.11",
     "@types/web-push": "^3.6.4",
     "eslint": "^10.15.0",
     "typescript": "^6.0.3",
