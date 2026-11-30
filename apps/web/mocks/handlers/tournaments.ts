@@ -70,7 +70,7 @@ export const handlers = [
       settleWaitlist(t);
       const scope = query(request).get('scope');
       const list = db()
-        .registrations.filter((r) => r.tournamentId === t.id)
+        .registrations.filter((r) => r.tournamentId === t.id && r.status !== 'STAGE_ENTRANT')
         .filter((r) => (staff && scope === 'all' ? true : ['CONFIRMED', 'PENDING_MEMBERS', 'PENDING_APPROVAL'].includes(r.status)))
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
         // O ID no jogo dos jogadores sem conta só aparece para a organização (RN-18).

@@ -11,7 +11,7 @@
  * - `POST /stages/:id/next-round`: suíço, a próxima rodada depois que a atual termina.
  */
 import { audited, withAudit } from '@nova/db';
-import { advanceStage, createStageState, generateSwissRound, isStageComplete, type Rule, type Tiebreaker } from '@nova/engine';
+import { advanceStage, createStageState, generateStage, generateSwissRound, isStageComplete, type Rule, type Tiebreaker } from '@nova/engine';
 import { AdvancePreview, Bracket, StageScoringInput, Standings, type Stage } from '@nova/schemas';
 import { Hono } from 'hono';
 import { body, respond, type AppContext, type AppEnv } from '../../context';
@@ -19,7 +19,8 @@ import { badRequest, conflict, forbidden, notFound } from '../../errors';
 import { assertTournamentAccess } from '../../auth/rbac';
 import { requireSession } from '../../auth/session';
 import { EDGE_CACHE, isSettled, publicCache } from '../../http-cache';
-import { buildBracket, namesFor } from '../../competition/bracket';
+import { buildBracket, namesFor, type Named } from '../../competition/bracket';
+import { expandQualified, persistStagePlayers, type StagePlayer } from '../../competition/individual';
 import { lockStage, publishStage, usersOfRegistrations, writeRun } from '../../competition/results';
 import { clearRun, engine, projectRun, readRun, snapshotOf, stageWithTournament, toEngineConfig, toEngineQualification } from '../../competition/run';
 import { buildStandings, cachedStandings, persistStandings, standingsKey, stateAt, type StandingsStage } from '../../competition/standings';
@@ -118,6 +119,8 @@ interface AdvancePlan {
   preview: AdvancePreview;
   next: StageRow;
   structure: ReturnType<typeof advanceStage>['next'];
+  /** RN-19: participantes novos da próxima fase (jogadores dos squads classificados). Vazio quando o modo não muda. */
+  players: StagePlayer[];
 }
 
 /** Prévia do avanço (classificados, eliminados e a chave da próxima fase). Mesmas regras da API simulada. */
@@ -145,13 +148,29 @@ async function planAdvance(c: AppContext, stage: StageRow): Promise<AdvancePlan>
     }),
   );
 
+  // RN-19: a próxima fase é individual e esta é de squad: os jogadores dos squads classificados é que jogam.
+  const modes = await db.gameMode.findMany({ where: { gameId: stage.tournament.gameId }, select: { id: true, teamSize: true } });
+  const sizeOf = (s: Stage) => modes.find((m) => m.id === (s.config.gameModeId ?? stage.tournament.gameModeId))?.teamSize ?? 1;
+  let nextStructure = result.next;
+  let players: StagePlayer[] = [];
+  if (sizeOf(nextView) === 1 && sizeOf(view) > 1) {
+    const expanded = await expandQualified(db, result.qualified);
+    if (expanded.entrants.length < 2) throw conflict('Os squads classificados não têm jogadores suficientes para a fase individual. Confira o elenco deles.', 'NOT_ENOUGH_PLAYERS');
+    players = expanded.players;
+    nextStructure = engine(() =>
+      generateStage({ format: nextView.format, entrants: expanded.entrants, config: toEngineConfig(nextView), seeding: nextView.seeding === 'RANDOM' ? 'RANDOM' : 'RANKED', seed: `${run.structure.seedUsed}-${next.order}` }),
+    );
+  }
+
   const names = await namesFor(db, stage.tournamentId);
+  const stagePlayerNames = new Map<string, Named>(players.map((p) => [p.id, { name: p.name, tag: null, logoUrl: null }]));
   const name = (id: string) => names.get(id)?.name ?? run.structure.entrants.find((e) => e.id === id)?.name ?? 'Inscrito';
   const groupName = (groupId: string | null) => run.structure.groups.find((g) => g.id === groupId)?.name ?? null;
-  const bracket = await buildBracket(db, next, { includePreview: true, run: { structure: result.next, state: createStageState(), confirmed: false, unlocked: false } });
+  const bracket = await buildBracket(db, next, { includePreview: true, run: { structure: nextStructure, state: createStageState(), confirmed: false, unlocked: false }, extraNames: stagePlayerNames });
   return {
     next,
-    structure: result.next,
+    structure: nextStructure,
+    players,
     preview: {
       fromStageId: stage.id,
       toStageId: next.id,
@@ -180,6 +199,7 @@ stages.post('/stages/:id/advance', async (c) => {
     const { count } = await tx.stage.updateMany({ where: { id: stage.id, status: { not: 'COMPLETED' } }, data: { status: 'COMPLETED' } });
     if (count === 0) throw conflict('Esta fase já foi avançada.', 'ALREADY_ADVANCED');
     // A próxima fase fica como prévia (chave não confirmada): a organização ainda pode ajustar e confirmar.
+    await persistStagePlayers(tx, t.id, plan.players);
     await clearRun(tx, plan.next.id);
     const state = createStageState();
     await tx.stage.update({ where: { id: plan.next.id }, data: { engineSnapshot: snapshotOf(plan.structure, state), randomSeed: plan.structure.seedUsed, confirmedAt: null, unlocked: false } });

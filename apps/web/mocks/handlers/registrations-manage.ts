@@ -388,7 +388,7 @@ export const handlers = [
       const info = importedInfo();
       const order: RegistrationStatus[] = ['CONFIRMED', 'PENDING_APPROVAL', 'PENDING_MEMBERS', 'WAITLIST', 'REJECTED', 'CANCELLED', 'WITHDRAWN', 'DISQUALIFIED'];
       const rows = db()
-        .registrations.filter((r) => r.tournamentId === t.id)
+        .registrations.filter((r) => r.tournamentId === t.id && r.status !== 'STAGE_ENTRANT')
         .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || a.createdAt.localeCompare(b.createdAt))
         .map((r) => {
           const view: Registration = toStaffRegistration(r);

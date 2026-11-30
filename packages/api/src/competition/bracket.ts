@@ -45,7 +45,7 @@ function playerKillsOf(row: MatchRow | undefined, registrationId: string): Recor
   }
   return out;
 }
-interface Named {
+export interface Named {
   name: string;
   tag: string | null;
   logoUrl: string | null;
@@ -161,7 +161,7 @@ export function buildMatches(stage: StageRow, run: StageRun, rows: Map<string, M
 }
 
 /** Chave da fase. A prévia (antes de confirmar) só aparece para a organização (`includePreview`). */
-export async function buildBracket(db: Db, stage: StageRow, opts: { includePreview: boolean; run?: StageRun }): Promise<Bracket> {
+export async function buildBracket(db: Db, stage: StageRow, opts: { includePreview: boolean; run?: StageRun; extraNames?: Map<string, Named> }): Promise<Bracket> {
   // `run` em memória: prévia que ainda não foi gravada (ex.: a próxima fase no avanço).
   const run = opts.run ?? readRun(stage);
   const format = toStage(stage).format;
@@ -174,6 +174,8 @@ export async function buildBracket(db: Db, stage: StageRow, opts: { includePrevi
     db.match.findMany({ where: { stageId: stage.id }, select: matchRowSelect }),
     db.group.findMany({ where: { stageId: stage.id }, orderBy: { order: 'asc' }, select: { id: true } }),
   ]);
+  // Participantes de uma fase individual que ainda não foram gravados (prévia do avanço).
+  for (const [id, named] of opts.extraNames ?? []) if (!names.has(id)) names.set(id, named);
   const rows = new Map(matchRows.map((m) => [m.nodeId, m]));
   // Grupos do motor casam com os do banco pela ordem.
   const groupIds = new Map(run.structure.groups.map((g, i) => [g.id, groupRows[i]?.id ?? g.id]));

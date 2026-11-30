@@ -108,6 +108,9 @@ enum RegistrationStatus {
   CANCELLED
   WITHDRAWN
   DISQUALIFIED
+  /// Jogador de um squad classificado que joga uma fase individual (RN-19). Nunca é uma inscrição do campeonato:
+  /// não ocupa vaga, não aparece nas listas de inscritos e some das contagens.
+  STAGE_ENTRANT
 }
 
 enum TeamMemberRole {
@@ -216,62 +219,62 @@ enum ResultEventType {
 // ── Conta e acesso ───────────────────────────────────────────────────
 
 model User {
-  id              String     @id @default(uuid()) @db.Uuid
+  id                String     @id @default(uuid()) @db.Uuid
   /// Sempre em minúsculas (a API normaliza).
-  email           String     @unique
-  nickname        String
+  email             String     @unique
+  nickname          String
   /// `nickname` em minúsculas: garante apelido único sem diferenciar maiúsculas.
-  nicknameKey     String     @unique
+  nicknameKey       String     @unique
   /// Nulo para conta só OAuth.
-  passwordHash    String?
-  emailVerified   Boolean    @default(false)
-  birthDate       DateTime?  @db.Date
-  avatarUrl       String?
-  country         String?
-  state           String?
-  bio             String?
-  socials         Json       @default("{}")
-  timezone        String?
-  status          UserStatus @default(ACTIVE)
+  passwordHash      String?
+  emailVerified     Boolean    @default(false)
+  birthDate         DateTime?  @db.Date
+  avatarUrl         String?
+  country           String?
+  state             String?
+  bio               String?
+  socials           Json       @default("{}")
+  timezone          String?
+  status            UserStatus @default(ACTIVE)
   /// Sobe em sanção ou troca de senha para derrubar as sessões abertas.
-  sessionVersion  Int        @default(0)
-  lastSeenAt      DateTime?  @db.Timestamptz(3)
+  sessionVersion    Int        @default(0)
+  lastSeenAt        DateTime?  @db.Timestamptz(3)
   /// Conta de destino quando esta foi mesclada (RN-13).
-  mergedIntoId    String?    @db.Uuid
+  mergedIntoId      String?    @db.Uuid
   /// Menor de 18 anos: quando declarou ter a autorização do responsável no cadastro (LGPD art. 14, issue #115).
-  guardianConsentAt DateTime? @db.Timestamptz(3)
+  guardianConsentAt DateTime?  @db.Timestamptz(3)
   /// Exclusão da conta (LGPD, issue #115): a conta foi anonimizada neste instante.
-  deletedAt       DateTime?  @db.Timestamptz(3)
-  createdAt       DateTime   @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime   @updatedAt @db.Timestamptz(3)
+  deletedAt         DateTime?  @db.Timestamptz(3)
+  createdAt         DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime   @updatedAt @db.Timestamptz(3)
 
-  roles                UserRole[]
-  sessions             Session[]
-  oauthAccounts        OAuthAccount[]
-  uploads              Upload[]
-  twoFactor            TwoFactor?
-  pushSubscriptions    PushSubscription[]
-  emailTokens          EmailToken[]
-  gameAccounts         GameAccount[]
-  organizerRequests    OrganizerRequest[]
-  organizerLimits      OrganizerLimits?
-  teamMemberships      TeamMember[]
-  captainOf            Team[]                 @relation("TeamCaptain")
-  ownedTournaments     Tournament[]           @relation("TournamentOwner")
-  ownedEvents          Event[]                @relation("EventOwner")
-  staffOf              TournamentStaff[]
-  registrations        Registration[]
-  registrationMembers  RegistrationMember[]
-  sanctions            Sanction[]
-  reports              Report[]
-  notifications        Notification[]
-  notificationPrefs    NotificationPreference[]
-  follows              Follow[]
-  achievements         Achievement[]
-  playerStats          PlayerStat[]
-  checkIns             CheckIn[]
-  scoringModels        ScoringModel[]
-  tournamentTemplates  TournamentTemplate[]
+  roles               UserRole[]
+  sessions            Session[]
+  oauthAccounts       OAuthAccount[]
+  uploads             Upload[]
+  twoFactor           TwoFactor?
+  pushSubscriptions   PushSubscription[]
+  emailTokens         EmailToken[]
+  gameAccounts        GameAccount[]
+  organizerRequests   OrganizerRequest[]
+  organizerLimits     OrganizerLimits?
+  teamMemberships     TeamMember[]
+  captainOf           Team[]                   @relation("TeamCaptain")
+  ownedTournaments    Tournament[]             @relation("TournamentOwner")
+  ownedEvents         Event[]                  @relation("EventOwner")
+  staffOf             TournamentStaff[]
+  registrations       Registration[]
+  registrationMembers RegistrationMember[]
+  sanctions           Sanction[]
+  reports             Report[]
+  notifications       Notification[]
+  notificationPrefs   NotificationPreference[]
+  follows             Follow[]
+  achievements        Achievement[]
+  playerStats         PlayerStat[]
+  checkIns            CheckIn[]
+  scoringModels       ScoringModel[]
+  tournamentTemplates TournamentTemplate[]
 
   @@index([status])
   @@map("users")
@@ -433,15 +436,15 @@ model AdminRemovalRequest {
 }
 
 model GameAccount {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @db.Uuid
-  gameId    String   @db.Uuid
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  gameId      String   @db.Uuid
   /// Ex.: `{ "playerId": "123", "nick": "Alfa" }`. Visível só para a organização e os adversários.
-  fields    Json
+  fields      Json
   /// ID do jogador normalizado (primeiro campo do jogo, sem espaços e em minúsculas): base do alerta de ID duplicado (#114).
   externalKey String?
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   game Game @relation(fields: [gameId], references: [id])
@@ -557,9 +560,9 @@ model Tournament {
   createdAt            DateTime         @default(now()) @db.Timestamptz(3)
   updatedAt            DateTime         @updatedAt @db.Timestamptz(3)
 
-  game          Game              @relation(fields: [gameId], references: [id])
-  gameMode      GameMode          @relation(fields: [gameModeId], references: [id])
-  owner         User              @relation("TournamentOwner", fields: [ownerId], references: [id])
+  game          Game                    @relation(fields: [gameId], references: [id])
+  gameMode      GameMode                @relation(fields: [gameModeId], references: [id])
+  owner         User                    @relation("TournamentOwner", fields: [ownerId], references: [id])
   staff         TournamentStaff[]
   staffInvites  TournamentStaffInvite[]
   stages        Stage[]
@@ -567,7 +570,7 @@ model Tournament {
   announcements Announcement[]
   podium        TournamentPodium?
   leagueEntry   LeagueTournament?
-  event         Event?            @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  event         Event?                  @relation(fields: [eventId], references: [id], onDelete: SetNull)
   discordLink   DiscordLink?
 
   @@index([status, startsAt])
@@ -634,18 +637,18 @@ model TournamentStaffInvite {
 }
 
 model TournamentTemplate {
-  id         String   @id @default(uuid()) @db.Uuid
+  id          String   @id @default(uuid()) @db.Uuid
   /// Nulo = modelo da plataforma.
-  ownerId    String?  @db.Uuid
-  name       String
+  ownerId     String?  @db.Uuid
+  name        String
   /// Para que serve o modelo (mostrado na escolha do modelo).
-  description String  @default("")
-  gameId     String   @db.Uuid
-  gameModeId String   @db.Uuid
+  description String   @default("")
+  gameId      String   @db.Uuid
+  gameModeId  String   @db.Uuid
   /// Fases, inscrições e pontuação.
-  payload    Json
-  createdAt  DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+  payload     Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
 
   owner User? @relation(fields: [ownerId], references: [id])
   game  Game  @relation(fields: [gameId], references: [id])
@@ -681,11 +684,11 @@ model Stage {
   createdAt      DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime    @updatedAt @db.Timestamptz(3)
 
-  tournament   Tournament     @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  scoringModel ScoringModel   @relation(fields: [scoringModelId], references: [id])
-  groups       Group[]
-  matches      Match[]
-  standings    Standing[]
+  tournament    Tournament     @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  scoringModel  ScoringModel   @relation(fields: [scoringModelId], references: [id])
+  groups        Group[]
+  matches       Match[]
+  standings     Standing[]
   announcements Announcement[]
 
   @@unique([tournamentId, order])
@@ -827,38 +830,42 @@ model TeamInvite {
 }
 
 model Registration {
-  id               String             @id @default(uuid()) @db.Uuid
-  tournamentId     String             @db.Uuid
+  id                   String             @id @default(uuid()) @db.Uuid
+  tournamentId         String             @db.Uuid
   /// Inscrição solo.
-  userId           String?            @db.Uuid
+  userId               String?            @db.Uuid
   /// Inscrição de squad.
-  teamId           String?            @db.Uuid
+  teamId               String?            @db.Uuid
   /// Inscrição importada por CSV (sem conta na plataforma).
-  displayName      String?
-  tag              String?
+  displayName          String?
+  tag                  String?
   /// Importada por CSV: contato e ID no jogo informados na planilha (só a organização vê).
-  importedContact  String?
-  importedGameId   String?
-  status           RegistrationStatus
-  seed             Int?
-  checkedInAt      DateTime?          @db.Timestamptz(3)
-  rulesAcceptedAt  DateTime?          @db.Timestamptz(3)
-  statusReason     String?
+  importedContact      String?
+  importedGameId       String?
+  status               RegistrationStatus
+  seed                 Int?
+  checkedInAt          DateTime?          @db.Timestamptz(3)
+  rulesAcceptedAt      DateTime?          @db.Timestamptz(3)
+  statusReason         String?
   /// RN-12: vaga reservada do squad promovido incompleto.
-  reservedUntil    DateTime?          @db.Timestamptz(3)
+  reservedUntil        DateTime?          @db.Timestamptz(3)
+  /// RN-19: nos participantes de uma fase individual (`STAGE_ENTRANT`), a inscrição do squad de onde vieram.
+  parentRegistrationId String?            @db.Uuid
   /// Ordem na lista de espera (a ordem de entrada).
-  createdAt        DateTime           @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime           @updatedAt @db.Timestamptz(3)
+  createdAt            DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime           @updatedAt @db.Timestamptz(3)
 
-  tournament   Tournament           @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  user         User?                @relation(fields: [userId], references: [id])
-  team         Team?                @relation(fields: [teamId], references: [id])
-  members      RegistrationMember[]
-  guests       RegistrationGuest[]
-  participants MatchParticipant[]
-  standings    Standing[]
-  groups       GroupMember[]
-  checkIns     CheckIn[]
+  tournament    Tournament           @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  user          User?                @relation(fields: [userId], references: [id])
+  team          Team?                @relation(fields: [teamId], references: [id])
+  parent        Registration?        @relation("StageEntrants", fields: [parentRegistrationId], references: [id], onDelete: Cascade)
+  stageEntrants Registration[]       @relation("StageEntrants")
+  members       RegistrationMember[]
+  guests        RegistrationGuest[]
+  participants  MatchParticipant[]
+  standings     Standing[]
+  groups        GroupMember[]
+  checkIns      CheckIn[]
 
   @@unique([tournamentId, userId])
   @@unique([tournamentId, teamId])
@@ -867,6 +874,7 @@ model Registration {
   @@index([userId])
   /// Cron: reservas de vaga vencidas (`status = PENDING_MEMBERS` e `reservedUntil` no passado).
   @@index([status, reservedUntil])
+  @@index([parentRegistrationId])
   @@map("registrations")
 }
 
@@ -1059,21 +1067,21 @@ model ResultSubmission {
 }
 
 model Dispute {
-  id           String        @id @default(uuid()) @db.Uuid
-  submissionId String?       @db.Uuid
-  matchId      String        @db.Uuid
-  openedById   String        @db.Uuid
-  reason       String
-  evidenceUrls String[]
-  status       DisputeStatus @default(OPEN)
-  resolution   String?
-  resolvedById String?       @db.Uuid
+  id            String        @id @default(uuid()) @db.Uuid
+  submissionId  String?       @db.Uuid
+  matchId       String        @db.Uuid
+  openedById    String        @db.Uuid
+  reason        String
+  evidenceUrls  String[]
+  status        DisputeStatus @default(OPEN)
+  resolution    String?
+  resolvedById  String?       @db.Uuid
   /// Escalada para a administração da plataforma (issue #90).
-  escalatedAt   DateTime?    @db.Timestamptz(3)
-  escalatedById String?      @db.Uuid
-  resolvedAt    DateTime?    @db.Timestamptz(3)
-  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime      @updatedAt @db.Timestamptz(3)
+  escalatedAt   DateTime?     @db.Timestamptz(3)
+  escalatedById String?       @db.Uuid
+  resolvedAt    DateTime?     @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
 
   submission ResultSubmission? @relation(fields: [submissionId], references: [id])
   match      Match             @relation(fields: [matchId], references: [id], onDelete: Cascade)
@@ -1164,23 +1172,23 @@ model AuditLog {
 }
 
 model Report {
-  id           String       @id @default(uuid()) @db.Uuid
-  reporterId   String       @db.Uuid
-  targetType   ReportTarget
-  targetId     String       @db.Uuid
-  reason       String
-  description  String
-  evidenceUrls String[]
-  status       ReportStatus @default(OPEN)
-  handledById  String?      @db.Uuid
-  resolution   String?
+  id                String       @id @default(uuid()) @db.Uuid
+  reporterId        String       @db.Uuid
+  targetType        ReportTarget
+  targetId          String       @db.Uuid
+  reason            String
+  description       String
+  evidenceUrls      String[]
+  status            ReportStatus @default(OPEN)
+  handledById       String?      @db.Uuid
+  resolution        String?
   /// Nome e link do alvo no momento da denúncia (o que a moderação vê).
-  targetLabel  String       @default("")
-  targetLink   String?
+  targetLabel       String       @default("")
+  targetLink        String?
   /// Quem responde pelo alvo: o próprio usuário, o capitão do squad ou quem enviou o resultado.
-  targetOwnerUserId String? @db.Uuid
-  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
+  targetOwnerUserId String?      @db.Uuid
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime     @updatedAt @db.Timestamptz(3)
 
   reporter User @relation(fields: [reporterId], references: [id])
 
@@ -1447,15 +1455,15 @@ model DiscordLink {
 
 /// Mensagem do chat de uma partida (issue 125): jogadores da partida e organização. Ocultar não apaga (moderação).
 model MatchChatMessage {
-  id          String    @id @default(uuid()) @db.Uuid
-  matchId     String    @db.Uuid
-  authorId    String    @db.Uuid
+  id         String    @id @default(uuid()) @db.Uuid
+  matchId    String    @db.Uuid
+  authorId   String    @db.Uuid
   /// `PLAYER` ou `STAFF` no momento da mensagem.
-  authorRole  String
-  body        String
-  hiddenAt    DateTime? @db.Timestamptz(3)
-  hiddenById  String?   @db.Uuid
-  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  authorRole String
+  body       String
+  hiddenAt   DateTime? @db.Timestamptz(3)
+  hiddenById String?   @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
 
   match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
@@ -1486,27 +1494,27 @@ enum FraudAlertStatus {
 /// Fila de alertas antifraude (issue #114), tratada no painel de moderação. Um alerta aberto por `dedupeKey`:
 /// a repetição soma `occurrences` e atualiza `lastSeenAt` em vez de abrir outro.
 model FraudAlert {
-  id            String           @id @default(uuid()) @db.Uuid
-  kind          FraudAlertKind
-  status        FraudAlertStatus @default(OPEN)
+  id           String           @id @default(uuid()) @db.Uuid
+  kind         FraudAlertKind
+  status       FraudAlertStatus @default(OPEN)
   /// `LOW`, `MEDIUM` ou `HIGH`.
-  severity      String
+  severity     String
   /// Ex.: `MULTI_ACCOUNT_IP:200.1.2.3`, `MASS_ADMIN_ACTION:BAN:<adminId>`.
-  dedupeKey     String
+  dedupeKey    String
   /// Contas envolvidas (para o Admin abrir cada uma).
-  userIds       String[]         @db.Uuid
+  userIds      String[]         @db.Uuid
   /// Admin que disparou o alerta de ações em massa.
-  actorId       String?          @db.Uuid
+  actorId      String?          @db.Uuid
   /// Números e rótulos do alerta (janela, limite, contagem, jogo…). Nunca senha, token ou texto livre da pessoa.
-  details       Json             @default("{}")
-  occurrences   Int              @default(1)
-  firstSeenAt   DateTime         @default(now()) @db.Timestamptz(3)
-  lastSeenAt    DateTime         @default(now()) @db.Timestamptz(3)
-  reviewedById  String?          @db.Uuid
-  reviewedAt    DateTime?        @db.Timestamptz(3)
-  resolution    String?
-  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime         @updatedAt @db.Timestamptz(3)
+  details      Json             @default("{}")
+  occurrences  Int              @default(1)
+  firstSeenAt  DateTime         @default(now()) @db.Timestamptz(3)
+  lastSeenAt   DateTime         @default(now()) @db.Timestamptz(3)
+  reviewedById String?          @db.Uuid
+  reviewedAt   DateTime?        @db.Timestamptz(3)
+  resolution   String?
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @db.Timestamptz(3)
 
   @@index([status, lastSeenAt])
   @@index([dedupeKey, status])

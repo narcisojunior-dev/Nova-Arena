@@ -143,7 +143,8 @@ export async function releaseMembers(tx: Tx, registrationId: string): Promise<vo
  * inscrições (revisão de índices do R2, issue #111). Com `confirmedMember`, só conta o elenco que já confirmou.
  */
 export async function registrationIdsOfUser(db: Db, userId: string, options: { confirmedMember?: boolean } = {}): Promise<string[]> {
-  const solo = await db.registration.findMany({ where: { userId }, select: { id: true } });
+  // `STAGE_ENTRANT` (RN-19) não é inscrição: é o jogador numa fase individual e não aparece em "Minhas inscrições".
+  const solo = await db.registration.findMany({ where: { userId, status: { not: 'STAGE_ENTRANT' } }, select: { id: true } });
   const member = await db.registrationMember.findMany({ where: { userId, ...(options.confirmedMember ? { confirmedAt: { not: null } } : {}) }, select: { registrationId: true } });
   return [...new Set([...solo.map((r) => r.id), ...member.map((m) => m.registrationId)])];
 }

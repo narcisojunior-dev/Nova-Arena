@@ -71,6 +71,11 @@ export const StageConfig = z.object({
   killsPerPlayer: z.boolean().default(false),
   /** Multiplicador da última queda (1 = sem multiplicador). */
   lastDropMultiplier: z.number().min(1).max(5).default(1),
+  /**
+   * Modo de jogo desta fase (RN-19). Nulo = o modo do campeonato. Num campeonato de squad, uma fase
+   * individual recebe os jogadores dos squads classificados na fase anterior.
+   */
+  gameModeId: Id.nullable().default(null),
 });
 export type StageConfig = z.infer<typeof StageConfig>;
 

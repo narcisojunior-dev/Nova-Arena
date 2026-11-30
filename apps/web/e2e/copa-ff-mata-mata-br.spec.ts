@@ -232,6 +232,8 @@ test.describe('Copa Free Fire: mata-mata 4v4 até restarem 4 squads → Battle R
     expect(knockout.matches).toHaveLength(4);
     expect(new Set(knockout.matches.map((m) => m.round)).size).toBe(1);
     await playDuels(page, s1.id);
+    // Sem o tempo real (local), a tela só atualiza a cada 10 s: recarrega para conferir o progresso.
+    await page.reload();
     await expect(page.getByTestId('stage-progress')).toContainText('Todas as partidas desta fase têm resultado.');
 
     // 5. Avançar: 4 squads classificados, 4 eliminados.
@@ -329,5 +331,145 @@ test.describe('Clash Royale individual no mesmo evento', () => {
     await finish.getByRole('button', { name: 'Encerrar com este pódio' }).click();
     await expect(page.getByTestId('closing-card').getByTestId('podium')).toContainText('Campeão');
     expect((await ok<{ status: string }>(page, `/organizer/tournaments/${id}`)).status).toBe('FINISHED');
+  });
+});
+
+/** Inscreve `count` squads de 4, cada um por conta própria (API), e deixa todos confirmados. */
+async function enrollSquadsByApi(page: Page, tournamentId: string, count: number): Promise<void> {
+  for (const [index, squad] of SQUADS.slice(0, count).entries()) {
+    const players = [0, 1, 2, 3].map((k) => user(20 + index * 4 + k));
+    const [captain, ...members] = players as [DemoUser, ...DemoUser[]];
+    await anotherDevice(page);
+    await loginAs(page, captain);
+    const team = await ok<{ id: string }>(page, '/teams', { method: 'POST', body: { name: squad.name, tag: squad.tag } });
+    const invite = await ok<{ code: string }>(page, `/teams/${team.id}/invites`, { method: 'POST', body: { kind: 'link' } });
+    const reg = await ok<{ id: string }>(page, `/tournaments/${tournamentId}/registrations`, { method: 'POST', body: { teamId: team.id, acceptRules: true } });
+    for (const member of members) {
+      await loginAs(page, member);
+      await ok(page, `/team-invites/${invite.code}/accept`, { method: 'POST' });
+    }
+    await loginAs(page, captain);
+    await ok(page, `/registrations/${reg.id}/confirm`, { method: 'POST' }).catch(() => undefined);
+    const mine = await ok<{ status: string }>(page, `/tournaments/${tournamentId}/my-registration`);
+    expect(mine.status, `${squad.name} deveria estar confirmado`).toBe('CONFIRMED');
+  }
+}
+
+test.describe('Free Fire: squads em Battle Royale → os 4 melhores viram jogadores solo no mesmo campeonato (RN-19)', () => {
+  test('a fase seguinte troca o modo de jogo, os jogadores dos squads classificados jogam sozinhos e a tabela é por jogador', async ({ page }) => {
+    await loginAs(page, 'u_camila');
+    const model = await ok<{ id: string }>(page, '/organizer/scoring-models', {
+      method: 'POST',
+      body: {
+        gameId: mid('g_freefire'),
+        name: 'FF Copa · kill 3 e Booyah 5',
+        matchType: 'BATTLE_ROYALE',
+        rules: [
+          { type: 'PER_UNIT', stat: 'kills', points: 3 },
+          { type: 'TABLE', stat: 'placement', table: { '1': 5 } },
+        ],
+        tiebreakers: ['points', 'booyahs', 'kills', 'avgPlacement', 'lastDropKills', 'draw'],
+      },
+    });
+
+    // Assistente: fase 1 = Battle Royale de squads (os 4 melhores avançam); fase 2 = Solo, no mesmo campeonato.
+    await page.goto('/organizador/novo');
+    await page.getByRole('button', { name: 'Começar do zero' }).click();
+    await page.getByLabel('Nome do campeonato').fill('Copa Squads e Solo');
+    await continuar(page).click();
+    await expect(stepTitle(page)).toHaveText('Jogo e modo');
+    await expect(page).toHaveURL(/\/organizador\/campeonatos\/[^/]+\/editar$/);
+    const id = /campeonatos\/([^/]+)\/editar/.exec(page.url())?.[1] as string;
+    await page.getByRole('radio', { name: /Free Fire/ }).check();
+    await page.getByRole('radio', { name: /^Squad/ }).check();
+    await continuar(page).click();
+    await expect(stepTitle(page)).toHaveText('Inscrições');
+    await continuar(page).click();
+
+    await expect(stepTitle(page)).toHaveText('Fases');
+    const first = page.getByTestId('stage-card-0');
+    await first.getByLabel('Nome da fase').fill('Squads em BR');
+    await first.getByRole('radio', { name: /Battle Royale/ }).check();
+    await first.getByLabel('Quem avança').selectOption('TOP_N_OVERALL');
+    await first.getByLabel('Quantos avançam', { exact: true }).fill('4');
+    // A fase 2 troca o modo: a opção só existe a partir da 2ª fase.
+    await expect(first.getByLabel('Modo de jogo desta fase')).toHaveCount(0);
+    await page.getByTestId('stage-card-1').getByRole('button', { name: /Fase 2/ }).click();
+    const second = page.getByTestId('stage-card-1');
+    await second.getByLabel('Modo de jogo desta fase').selectOption({ label: 'Solo (os jogadores dos squads classificados)' });
+    await expect(second.getByText(/Cada titular dos squads que avançarem joga por si/)).toBeVisible();
+    // 4 squads × 4 jogadores = 16 jogadores na fase individual.
+    await expect(second).toContainText('Recebe 16');
+    await expect(page.getByText(/2 fases · configuração válida/)).toBeVisible();
+    await continuar(page).click();
+
+    await expect(stepTitle(page)).toHaveText('Pontuação');
+    await page.getByLabel('Modelo de pontuação').nth(0).selectOption(model.id);
+    await page.getByLabel('Modelo de pontuação').nth(1).selectOption(model.id);
+    await continuar(page).click();
+    await expect(stepTitle(page)).toHaveText('Regras');
+    await continuar(page).click();
+    await page.getByRole('button', { name: 'Publicar campeonato' }).click();
+    await expect(page).toHaveURL(new RegExp(`/organizador/campeonatos/${id}$`));
+    const detail = await ok<TournamentDetail>(page, `/tournaments/${id}`);
+    const configs = detail.stages as unknown as { id: string; config: { gameModeId: string | null } }[];
+    expect(configs[0]?.config.gameModeId).toBeNull();
+    expect(configs[1]?.config.gameModeId).not.toBeNull();
+    const [s1, s2] = detail.stages as [TournamentDetail['stages'][0], TournamentDetail['stages'][0]];
+
+    // 8 squads se inscrevem sozinhos.
+    await enrollSquadsByApi(page, id, 8);
+
+    // Fase 1: 8 squads numa sala, 3 quedas.
+    await loginAs(page, 'u_camila');
+    await ok(page, `/tournaments/${id}/close-registration`, { method: 'POST' });
+    await ok(page, `/stages/${s1.id}/generate`, { method: 'POST', body: { seeding: 'RANDOM', seed: 'solo-1' } });
+    await ok(page, `/stages/${s1.id}/confirm`, { method: 'POST' });
+    for (const m of (await bracketOf(page, s1.id)).matches.filter((x) => x.kind === 'LOBBY')) {
+      await ok(page, `/matches/${m.id}/result`, { method: 'PUT', body: { entries: m.participants.map((p, i) => ({ registrationId: p.registrationId, placement: i + 1, kills: 8 - i })) } });
+    }
+
+    // Avançar pela tela: 4 squads classificados, e a prévia mostra os 16 jogadores.
+    await page.goto(`/organizador/campeonatos/${id}?aba=fases`);
+    await page.getByRole('button', { name: 'Avançar fase' }).click();
+    const advance = page.getByRole('dialog', { name: /Avançar de/ });
+    await expect(advance.getByTestId('advance-qualified').locator('li')).toHaveCount(4);
+    await expect(advance.getByRole('heading', { name: 'Eliminados (4)' })).toBeVisible();
+    await advance.getByRole('button', { name: 'Confirmar avanço' }).click();
+    await expect(page.getByText('Prévia da chave.')).toBeVisible();
+    await confirmBracket(page);
+
+    // Fase 2: 16 jogadores, cada um com o nome do squad; o campeonato continua com só 8 inscrições.
+    const solo = await bracketOf(page, s2.id);
+    const lobbies = solo.matches.filter((m) => m.kind === 'LOBBY');
+    expect(lobbies.length).toBeGreaterThanOrEqual(1);
+    const players = lobbies[0]?.participants ?? [];
+    expect(players).toHaveLength(16);
+    expect(players.every((p) => /\(.+\)$/.test(p.name))).toBe(true);
+    const listed = await ok<unknown[]>(page, `/tournaments/${id}/registrations?scope=all`);
+    expect(listed).toHaveLength(8);
+
+    // Quedas individuais: 3 por kill + 5 pelo 1º lugar; a tabela é por jogador.
+    const expected = new Map<string, number>();
+    for (const [dropIndex, match] of lobbies.entries()) {
+      const entries = match.participants.map((p, i) => ({ registrationId: p.registrationId, placement: i + 1, kills: Math.max(0, 6 - i - dropIndex) }));
+      await ok(page, `/matches/${match.id}/result`, { method: 'PUT', body: { entries } });
+      for (const [i, p] of match.participants.entries()) expected.set(p.name, (expected.get(p.name) ?? 0) + (entries[i]?.kills ?? 0) * 3 + (i === 0 ? 5 : 0));
+    }
+    const table = await ok<{ overall: { name: string; points: number }[] }>(page, `/stages/${s2.id}/standings`);
+    expect(table.overall).toHaveLength(16);
+    for (const row of table.overall) expect(row.points, row.name).toBe(expected.get(row.name));
+    const leader = table.overall[0];
+    expect(leader?.points).toBe(Math.max(...expected.values()));
+
+    // Pelo painel, o pódio sugerido é de um jogador e o campeonato encerra.
+    await page.goto(`/organizador/campeonatos/${id}?aba=fases`);
+    await page.getByRole('button', { name: 'Encerrar campeonato' }).click();
+    const finish = page.getByRole('dialog', { name: 'Encerrar campeonato' });
+    await expect(finish.getByLabel(/1º lugar/).locator('option:checked')).toContainText(leader?.name as string);
+    await finish.getByRole('button', { name: 'Encerrar com este pódio' }).click();
+    await expect(page.getByTestId('closing-card').getByTestId('podium')).toContainText('Campeão');
+    expect((await ok<{ status: string }>(page, `/organizer/tournaments/${id}`)).status).toBe('FINISHED');
+    await expectNoHorizontalScroll(page);
   });
 });

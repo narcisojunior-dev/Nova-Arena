@@ -44,6 +44,7 @@ import {
   checkInWindow,
   confirmedRegistrations,
   entrantsFrom,
+  expandQualifiedMock,
   findStage,
   getMeta,
   getRun,
@@ -843,18 +844,29 @@ function advancePreview(stageId: string, opts: { persist?: boolean } = {}): Adva
     }),
   );
 
+  // RN-19: próxima fase individual depois de uma fase de squad: os jogadores dos squads classificados é que jogam.
+  const game = db().games.find((g) => g.id === tournament.gameId);
+  const sizeOf = (s: typeof stage) => game?.modes.find((m) => m.id === (s.config.gameModeId ?? tournament.gameModeId))?.teamSize ?? 1;
+  let expanded: ReturnType<typeof expandQualifiedMock> | null = null;
+  if (sizeOf(next) === 1 && sizeOf(stage) > 1) {
+    expanded = expandQualifiedMock(preview.qualified);
+    if (expanded.entrants.length < 2) throw conflict('Os squads classificados não têm jogadores suficientes para a fase individual. Confira o elenco deles.', 'NOT_ENOUGH_PLAYERS');
+    preview.next = engine(() => generateStage({ format: next.format, entrants: expanded?.entrants ?? [], config: toEngineConfig(next), seeding: next.seeding === 'RANDOM' ? 'RANDOM' : 'RANKED', seed: `${run.structure.seedUsed}-${next.order}` }));
+  }
+
   const existingNext = getRun(next.id);
   if (existingNext?.confirmed) throw conflict('A próxima fase já começou.', 'ALREADY_ADVANCED');
   // A prévia da próxima fase fica guardada como chave não confirmada: o organizador ainda pode ajustar e confirmar.
   if (opts.persist) {
     removeRun(next.id);
+    for (const player of expanded?.players ?? []) if (!db().registrations.some((r) => r.id === player.id)) db().registrations.push({ ...player, tournamentId: tournament.id });
     putRun(newRun(next.id, tournament.id, preview.next, false));
     next.randomSeed = preview.next.seedUsed;
     save();
   }
 
   const groupName = (groupId: string | null) => run.structure.groups.find((g) => g.id === groupId)?.name ?? null;
-  const name = (id: string) => run.structure.entrants.find((e) => e.id === id)?.name ?? 'Inscrito';
+  const name = (id: string) => run.structure.entrants.find((e) => e.id === id)?.name ?? expanded?.entrants.find((e) => e.id === id)?.name ?? 'Inscrito';
   const tmpRun = newRun(next.id, tournament.id, preview.next, false);
   const nextBracket = opts.persist
     ? buildBracket(next.id, { includePreview: true })
@@ -866,7 +878,7 @@ function advancePreview(stageId: string, opts: { persist?: boolean } = {}): Adva
         rounds: preview.next.rounds,
         groups: preview.next.groups.map((g) => ({ id: g.id, name: g.name, registrationIds: g.entrantIds })),
         entrants: preview.next.entrants.map((e, i) => ({ registrationId: e.id, name: name(e.id), tag: null, seed: e.seed ?? i + 1 })),
-        matches: preview.next.matches.filter((m) => !(m.kind === 'DUEL' && m.slots.length === 1)).map((node) => buildMatch(tmpRun, node, { tournament, stage: next, names: new Map(run.structure.entrants.map((e) => [e.id, { name: e.name ?? 'Inscrito', tag: null, logoUrl: null }])), rules: scoringOf(tournament, next).rules })),
+        matches: preview.next.matches.filter((m) => !(m.kind === 'DUEL' && m.slots.length === 1)).map((node) => buildMatch(tmpRun, node, { tournament, stage: next, names: new Map([...run.structure.entrants, ...(expanded?.entrants ?? [])].map((e) => [e.id, { name: e.name ?? 'Inscrito', tag: null, logoUrl: null }])), rules: scoringOf(tournament, next).rules })),
       };
 
   return {

@@ -36,6 +36,7 @@ export const REGISTRATION_STATUS_LABEL: Record<RegistrationStatus, string> = {
   CANCELLED: 'Cancelada',
   WITHDRAWN: 'Desistência',
   DISQUALIFIED: 'Desclassificada',
+  STAGE_ENTRANT: 'Jogador da fase',
 };
 
 export type RegistrationKind = 'Squad' | 'Solo' | 'Importada';

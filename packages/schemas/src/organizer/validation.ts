@@ -8,7 +8,7 @@
  */
 import type { Game, GameMode } from '../game';
 import { isAllowedStreamUrl, type CheckInConfig, type Qualification, type StageInput } from '../tournament';
-import { FORMAT_INFO, formatAvailability, groupModeAvailability, isBattleRoyaleStage, isElimination, stageMatchType } from './formats';
+import { FORMAT_INFO, formatAvailability, groupModeAvailability, isBattleRoyaleStage, isElimination, stageMatchType, stageMode, stageTeamSizes } from './formats';
 import { MATCH_TYPE_LABEL } from './labels';
 
 export type StageIssueField = 'name' | 'format' | 'config' | 'scoring' | 'tiebreakers' | 'qualification';
@@ -66,8 +66,11 @@ function directQualified(stage: StageInput, q: Qualification, pools: number | nu
   }
 }
 
-/** Fluxo de participantes fase a fase, a partir das vagas do campeonato. */
-export function computeStageFlow(stages: StageInput[], maxParticipants: number): StageFlow[] {
+/**
+ * Fluxo de participantes fase a fase, a partir das vagas do campeonato. `teamSizes` (tamanho do time em cada
+ * fase): quando cai de 4 para 1, os squads classificados viram os seus jogadores e a fase recebe 4 vezes mais.
+ */
+export function computeStageFlow(stages: StageInput[], maxParticipants: number, teamSizes?: number[]): StageFlow[] {
   const flow: StageFlow[] = [];
   let entrants: number | null = Number.isInteger(maxParticipants) && maxParticipants > 0 ? maxParticipants : null;
   stages.forEach((stage, index) => {
@@ -80,7 +83,10 @@ export function computeStageFlow(stages: StageInput[], maxParticipants: number):
       qualified = direct === null ? null : direct + stage.qualification.repechage;
     }
     flow.push({ entrants, pools, poolSize, qualified });
-    entrants = isLast ? null : qualified !== null && qualified <= (entrants ?? 0) ? qualified : null;
+    const nextSize = teamSizes?.[index + 1];
+    const size = teamSizes?.[index];
+    const players = size !== undefined && nextSize !== undefined && nextSize === 1 && size > 1 ? size : 1;
+    entrants = isLast ? null : qualified !== null && qualified <= (entrants ?? 0) ? qualified * players : null;
   });
   return flow;
 }
@@ -88,8 +94,8 @@ export function computeStageFlow(stages: StageInput[], maxParticipants: number):
 /** Validação entre fases. Lista vazia = configuração válida. */
 export function validateStages(stages: StageInput[], ctx: StageValidationContext): StageIssue[] {
   const issues: StageIssue[] = [];
-  const flow = computeStageFlow(stages, ctx.maxParticipants);
   const { game, mode } = ctx;
+  const flow = computeStageFlow(stages, ctx.maxParticipants, mode ? stageTeamSizes(stages, game, mode) : undefined);
 
   stages.forEach((stage, stageIndex) => {
     const add = (field: StageIssueField, message: string) => issues.push({ stageIndex, field, message });
@@ -100,23 +106,36 @@ export function validateStages(stages: StageInput[], ctx: StageValidationContext
     const entrants = step?.entrants ?? null;
     const source = isFirst ? `as ${ctx.maxParticipants} vagas do campeonato` : `os ${entrants ?? 0} classificados da fase anterior`;
     const cfg = stage.config;
+    // O modo da fase (RN-19): o do campeonato, ou um modo individual que recebe os jogadores dos squads.
+    const stageMd = mode ? stageMode(game, mode, cfg) : mode;
 
     if (stage.name.trim() === '') add('name', 'Dê um nome à fase.');
 
+    // ── Modo de jogo da fase ──
+    if (cfg.gameModeId && game && mode) {
+      const chosen = game.modes.find((m) => m.id === cfg.gameModeId);
+      const previousSize = stageIndex > 0 ? stageMode(game, mode, (stages[stageIndex - 1] as StageInput).config).teamSize : mode.teamSize;
+      if (!chosen) add('config', `O modo escolhido para esta fase não existe em ${game.name}.`);
+      else if (isFirst && chosen.teamSize !== mode.teamSize) add('config', `A primeira fase usa o modo do campeonato (${mode.name}): os inscritos entram nele. Troque o modo a partir da segunda fase.`);
+      else if (chosen.teamSize !== previousSize && !(chosen.teamSize === 1 && previousSize > 1)) {
+        add('config', `${chosen.name} não serve para esta fase: ela só pode ter o mesmo tamanho de time da fase anterior ou ser individual, com os jogadores dos squads classificados.`);
+      }
+    }
+
     // ── Formato x modo do jogo ──
-    if (game && mode) {
-      const availability = formatAvailability(stage.format, game, mode);
+    if (game && stageMd) {
+      const availability = formatAvailability(stage.format, game, stageMd);
       if (!availability.available && availability.reason) add('format', availability.reason);
       else if (stage.format === 'GROUPS') {
-        const groupMode = groupModeAvailability(cfg.groupMode, game, mode);
+        const groupMode = groupModeAvailability(cfg.groupMode, game, stageMd);
         if (!groupMode.available && groupMode.reason) add('config', groupMode.reason);
       }
     }
 
     // ── Configuração x número de participantes ──
     const usesLobby = isBattleRoyaleStage(stage.format, cfg);
-    if (usesLobby && mode?.maxLobbySize && cfg.lobbySize > mode.maxLobbySize) {
-      add('config', `A sala de ${mode.name} comporta no máximo ${mode.maxLobbySize} equipes. Diminua o tamanho da sala (hoje ${cfg.lobbySize}).`);
+    if (usesLobby && stageMd?.maxLobbySize && cfg.lobbySize > stageMd.maxLobbySize) {
+      add('config', `A sala de ${stageMd.name} comporta no máximo ${stageMd.maxLobbySize} ${stageMd.teamSize === 1 ? 'jogadores' : 'equipes'}. Diminua o tamanho da sala (hoje ${cfg.lobbySize}).`);
     }
     if (entrants !== null) {
       if (entrants < 2) {
@@ -151,9 +170,9 @@ export function validateStages(stages: StageInput[], ctx: StageValidationContext
     // ── Pontuação ──
     if (!stage.scoringModelId) {
       add('scoring', 'Escolha o modelo de pontuação desta fase.');
-    } else if (game && mode) {
+    } else if (game && stageMd) {
       const model = game.scoringModels.find((m) => m.id === stage.scoringModelId);
-      const expected = stageMatchType(stage.format, cfg, mode);
+      const expected = stageMatchType(stage.format, cfg, stageMd);
       if (!model) add('scoring', `O modelo de pontuação desta fase não existe em ${game.name}. Escolha outro.`);
       else if (model.matchType !== expected) {
         add('scoring', `O modelo "${model.name}" é de ${MATCH_TYPE_LABEL[model.matchType]}, mas esta fase é de ${MATCH_TYPE_LABEL[expected]}. Escolha um modelo compatível.`);

@@ -3,7 +3,8 @@ import { Id, IsoDateTime } from './common';
 import { EventConflict } from './event';
 import { TournamentSummary } from './tournament';
 
-export const RegistrationStatus = z.enum(['PENDING_MEMBERS', 'PENDING_APPROVAL', 'CONFIRMED', 'WAITLIST', 'REJECTED', 'CANCELLED', 'WITHDRAWN', 'DISQUALIFIED']);
+/** `STAGE_ENTRANT` (RN-19): jogador de um squad classificado numa fase individual. Nunca aparece nas listas de inscritos. */
+export const RegistrationStatus = z.enum(['PENDING_MEMBERS', 'PENDING_APPROVAL', 'CONFIRMED', 'WAITLIST', 'REJECTED', 'CANCELLED', 'WITHDRAWN', 'DISQUALIFIED', 'STAGE_ENTRANT']);
 export type RegistrationStatus = z.infer<typeof RegistrationStatus>;
 
 /** Status que ocupam vaga. */

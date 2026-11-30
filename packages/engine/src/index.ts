@@ -19,6 +19,8 @@ export {
 } from './operations';
 export { DEFAULT_TIEBREAKERS, computeStandings } from './standings';
 export { advanceStage, applyQualification } from './qualification';
+export { expandToPlayers } from './expand';
+export type { RosterOf, RosterPlayer } from './expand';
 export * from './scoring-fields';
 export { DEFAULT_RATING_CONFIG, expectedScore, ratingDeltas } from './rating/elo';
 export type { RatedParticipant, RatingConfig } from './rating/elo';

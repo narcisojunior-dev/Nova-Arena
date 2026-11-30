@@ -92,7 +92,7 @@ const involves = (userId: string): Prisma.RegistrationWhereInput => ({ OR: [{ us
 
 /** A inscrição do usuário neste campeonato: a ativa; senão, a última encerrada pela organização. */
 async function myRegistrationIn(c: AppContext, t: TournamentForRegistration, userId: string) {
-  const mine = await c.get('deps').db().registration.findMany({ where: { tournamentId: t.id, ...involves(userId) }, include: registrationInclude, orderBy: { createdAt: 'desc' } });
+  const mine = await c.get('deps').db().registration.findMany({ where: { tournamentId: t.id, status: { not: 'STAGE_ENTRANT' }, ...involves(userId) }, include: registrationInclude, orderBy: { createdAt: 'desc' } });
   return mine.find((r) => ACTIVE.includes(r.status)) ?? mine.find((r) => r.status !== 'CANCELLED');
 }
 
@@ -215,7 +215,7 @@ registrations.get('/tournaments/:id/registrations', async (c) => {
     );
   }
   const rows = await db.registration.findMany({
-    where: { tournamentId: t.id, ...(staff ? {} : { status: { in: ['CONFIRMED', 'PENDING_MEMBERS', 'PENDING_APPROVAL'] } }) },
+    where: { tournamentId: t.id, status: staff ? { not: 'STAGE_ENTRANT' } : { in: ['CONFIRMED', 'PENDING_MEMBERS', 'PENDING_APPROVAL'] } },
     include: registrationInclude,
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });

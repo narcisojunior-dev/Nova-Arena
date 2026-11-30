@@ -51,6 +51,9 @@ function statusText(r: Registration, isTeam: boolean): string {
       return t('desistiu', { quem });
     case 'CANCELLED':
       return t('cancelada');
+    case 'STAGE_ENTRANT':
+      // Participante de uma fase individual (RN-19): não é uma inscrição e nunca chega a esta tela.
+      return '';
   }
 }
 
