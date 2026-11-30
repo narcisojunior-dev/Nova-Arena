@@ -133,7 +133,7 @@ cada `override` quando o pacote de cima atualizar.
   senha (efeito imediato).
 - Aparelhos conectados com "sair deste aparelho" e "sair de todos" (`modules/account`).
 - 2FA TOTP com proteção contra repetição do código e códigos de recuperação de uso único; obrigatório para Admin.
-- OAuth com `state` e PKCE (`auth/oauth.ts`, `arctic`).
+- Login social (Google/Discord) removido em 30/11/2026 (ADR-0007): só e-mail e senha, com 2FA opcional.
 - Mensagem igual para e-mail inexistente e senha errada; recuperação de senha não revela se o e-mail existe.
 
 ### A08 — Falhas de integridade de software e dados

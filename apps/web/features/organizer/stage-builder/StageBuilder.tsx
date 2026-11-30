@@ -6,7 +6,7 @@ import { ListTree, Plus, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useT } from '@/shared/i18n/react';
 import { newStageKey, withStageKeys, type StageDraft } from '../lib/draft';
-import { defaultStage, normalizeStages, suggestedFormat, suggestedStages } from '../lib/formats';
+import { defaultStage, normalizeStages, stageTeamSizes, suggestedFormat, suggestedStages } from '../lib/formats';
 import { computeStageFlow, validateStages } from '../validation';
 import { messages } from './messages';
 import { moveItem, SortableList, useSortableRow } from './Sortable';
@@ -39,7 +39,7 @@ export function StageBuilder({ value, onChange, game, mode, maxParticipants, use
   const [expandedKey, setExpandedKey] = useState<string | null>(() => value[0]?.key ?? null);
   const [removing, setRemoving] = useState<string | null>(null);
   const issues = useMemo(() => validateStages(value, { maxParticipants, game, mode }), [value, maxParticipants, game, mode]);
-  const flow = useMemo(() => computeStageFlow(value, maxParticipants), [value, maxParticipants]);
+  const flow = useMemo(() => computeStageFlow(value, maxParticipants, mode ? stageTeamSizes(value, game, mode) : undefined), [value, maxParticipants, game, mode]);
 
   if (!game || !mode) {
     return <EmptyState icon={<ListTree className="size-7" />} title={t('escolhaJogoTitulo')} description={t('escolhaJogoDescricao')} />;

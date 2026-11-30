@@ -63,7 +63,7 @@ export type GameAccount = z.infer<typeof GameAccount>;
 export const Me = PublicUser.extend({
   email: z.email(),
   emailVerified: z.boolean(),
-  /** Nula enquanto a conta (ex.: só OAuth) não informou a data de nascimento. */
+  /** Nula enquanto a conta não informou a data de nascimento. */
   birthDate: z.iso.date().nullable(),
   timezone: z.string().nullable(),
   status: UserStatus,
@@ -122,18 +122,7 @@ export const VerifyEmailInput = z.object({ token: z.string().min(1) });
 export const ForgotPasswordInput = z.object({ email: z.email('Informe um e-mail válido') });
 export const ResetPasswordInput = z.object({ token: z.string().min(1), password: Password });
 
-// ── Login social (issue #68) ─────────────────────────────────────────
-export const OAuthProviderName = z.enum(['google', 'discord']);
-export type OAuthProviderName = z.infer<typeof OAuthProviderName>;
-/** Provedor vinculado à conta (`GET /me/oauth`). */
-export const OAuthLink = z.object({ provider: OAuthProviderName, email: z.string().nullable(), linkedAt: IsoDateTime });
-export type OAuthLink = z.infer<typeof OAuthLink>;
-/** Jeitos de entrar na conta (`GET /me/oauth`): senha e provedores vinculados. */
-export const LoginMethods = z.object({ hasPassword: z.boolean(), links: z.array(OAuthLink) });
-export type LoginMethods = z.infer<typeof LoginMethods>;
 /** Conta criada só com Google/Discord define a primeira senha (`POST /me/password`). */
-export const SetPasswordInput = z.object({ password: Password });
-export type SetPasswordInput = z.infer<typeof SetPasswordInput>;
 
 export const UpdateMeInput = z.object({
   nickname: NewNickname.optional(),

@@ -8,7 +8,7 @@ import { useT } from '@/shared/i18n/react';
 import { formatDateTime } from '@/shared/lib/datetime';
 import { RichTextView } from '../../components/RichText';
 import { stageTitle } from '../../lib/draft';
-import { stageMatchType } from '../../lib/formats';
+import { stageMatchType, stageMode, stageTeamSizes } from '../../lib/formats';
 import { describeQualification, SEEDING_INFO, tiebreakerLabel } from '../../lib/labels';
 import { computeStageFlow, WIZARD_STEPS } from '../../validation';
 import { useWizard } from '../context';
@@ -60,7 +60,7 @@ interface ReviewStepProps {
 /** Passo 7 — Revisão: resumo de tudo e as pendências, cada uma com o caminho para o passo que resolve. */
 export function ReviewStep({ publishError }: ReviewStepProps) {
   const { values, game, mode, issues, goToStep, isPublished } = useWizard();
-  const flow = computeStageFlow(values.stages, values.maxParticipants);
+  const flow = computeStageFlow(values.stages, values.maxParticipants, mode ? stageTeamSizes(values.stages, game, mode) : undefined);
   const isTeam = (mode?.teamSize ?? 1) > 1;
   const t = useT(messages, 'ReviewStep');
 
@@ -188,7 +188,7 @@ export function ReviewStep({ publishError }: ReviewStepProps) {
                   <p className="font-semibold text-text">
                     {stage.name.trim() || t('faseNome', { n: index + 1 })}: <span className="font-normal">{model?.name ?? t('semModelo')}</span>
                   </p>
-                  {model && <ScoringPreview rules={model.rules} matchType={stageMatchType(stage.format, stage.config, mode)} extraStats={game.extraStatFields} />}
+                  {model && <ScoringPreview rules={model.rules} matchType={stageMatchType(stage.format, stage.config, stageMode(game, mode, stage.config))} extraStats={game.extraStatFields} />}
                   <p className="text-muted">{t('desempate', { criterios: stage.tiebreakers.map((tb) => tiebreakerLabel(tb)).join(' → ') })}</p>
                 </li>
               );

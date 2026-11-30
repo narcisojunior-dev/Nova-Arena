@@ -100,6 +100,22 @@ export function duelMatchType(mode: Pick<GameMode, 'teamSize'>): MatchType {
   return mode.teamSize > 1 ? 'TEAM_VS_TEAM' : 'DUEL';
 }
 
+type ModeLike = Pick<GameMode, 'name' | 'teamSize' | 'matchType' | 'maxLobbySize'>;
+
+/**
+ * Modo de jogo em que a fase é jogada (RN-19): o escolhido na fase ou, sem escolha, o do campeonato.
+ * Escolha que não existe no jogo cai no modo do campeonato (a validação reclama dela).
+ */
+export function stageMode<M extends ModeLike>(game: Pick<Game, 'modes'> | null | undefined, tournamentMode: M, config: Pick<StageConfig, 'gameModeId'>): M | GameMode {
+  if (!config.gameModeId || !game) return tournamentMode;
+  return game.modes.find((m) => m.id === config.gameModeId) ?? tournamentMode;
+}
+
+/** Tamanho do time em cada fase. Quando cai para 1, a fase recebe os jogadores dos squads classificados. */
+export function stageTeamSizes(stages: Pick<StageInput, 'config'>[], game: Pick<Game, 'modes'> | null | undefined, tournamentMode: ModeLike): number[] {
+  return stages.map((s) => stageMode(game, tournamentMode, s.config).teamSize);
+}
+
 /** Tipo de partida que a fase usa — é ele que decide quais modelos de pontuação servem. */
 export function stageMatchType(format: StageFormat, config: Pick<StageConfig, 'groupMode'>, mode: Pick<GameMode, 'teamSize'>): MatchType {
   if (isBattleRoyaleStage(format, config)) return 'BATTLE_ROYALE';
@@ -296,6 +312,30 @@ export function changeStageFormat<T extends StageInput>(stage: T, format: StageF
     ...fresh,
     id: stage.id,
     name: nameWasDefault ? fresh.name : stage.name,
+    // O modo de jogo escolhido para a fase (RN-19) não muda junto com o formato.
+    config: { ...fresh.config, gameModeId: stage.config.gameModeId },
+    qualification: stage.qualification === null ? null : keepsQualification ? stage.qualification : defaultQualification(format),
+  };
+}
+
+/**
+ * Troca o modo de jogo da fase (RN-19): `modeId` nulo volta ao modo do campeonato. O formato, a sala, a pontuação e o
+ * desempate acompanham o modo novo (um modo individual joga em salas de até 48 e tem o seu tipo de partida).
+ */
+export function changeStageMode<T extends StageInput>(stage: T, modeId: string | null, ctx: StageDefaultsContext & { game: Pick<Game, 'name' | 'modes' | 'scoringModels'>; tournamentMode: Pick<GameMode, 'name' | 'teamSize' | 'matchType' | 'maxLobbySize'> }): T {
+  const mode = modeId ? (ctx.game.modes.find((m) => m.id === modeId) ?? ctx.tournamentMode) : ctx.tournamentMode;
+  const keep = formatAvailability(stage.format, ctx.game, mode).available;
+  const format = keep ? stage.format : suggestedFormat(ctx.game, mode);
+  const config = { ...(keep ? stage.config : defaultStageConfig(format, mode)), gameModeId: modeId };
+  if (isBattleRoyaleStage(format, config) && mode.teamSize === 1 && mode.maxLobbySize) config.lobbySize = mode.maxLobbySize;
+  const model = defaultScoringModel(format, config, { game: ctx.game, mode, userId: ctx.userId ?? null });
+  const keepsQualification = stage.qualification !== null && qualificationTypesFor(format).includes(stage.qualification.type);
+  return {
+    ...stage,
+    format,
+    config,
+    scoringModelId: model?.id ?? '',
+    tiebreakers: model?.tiebreakers ?? DEFAULT_TIEBREAKERS[stageMatchType(format, config, mode)],
     qualification: stage.qualification === null ? null : keepsQualification ? stage.qualification : defaultQualification(format),
   };
 }

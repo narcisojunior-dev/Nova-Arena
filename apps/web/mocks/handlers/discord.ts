@@ -102,7 +102,7 @@ export const handlers: HttpHandler[] = [
       const i = parsed.data;
       if (i.type === 1) return json({ type: 1 });
       const user = currentUser();
-      if (!user) return json(reply('Sua conta do Discord ainda não está ligada a uma conta da Nova Arena. Entre em /minha-conta/seguranca e use **Vincular Discord**; depois é só repetir o comando.'));
+      if (!user) return json(reply('Sua conta do Discord não está ligada a uma conta da Nova Arena. O login com Discord foi desativado, então este comando não funciona para você por enquanto.'));
       const sub = i.data?.options?.[0];
       if (sub?.name === 'vincular') {
         if (!i.guild_id || !i.channel_id || !i.member) return json(reply('Use este comando dentro do canal do servidor que vai receber os avisos.'));

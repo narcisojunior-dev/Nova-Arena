@@ -209,9 +209,13 @@ describe('pendências', () => {
     const members = [member('cap', true), member('b', false), member('c', false), member('d', false)];
     expect(registrationPendencies({ ...squad, members }, 'b')).toEqual(['Confirme sua participação', 'Faltam 3 membros confirmarem']);
   });
-  it('avisa quando falta o ID do jogo de quem está vendo', () => {
+  it('no squad, a falta do ID do jogo não vira pendência (é opcional)', () => {
     const members = [member('cap', true), member('b', false, false), member('c', true), member('d', true)];
-    expect(registrationPendencies({ ...squad, members }, 'b')).toEqual(['Confirme sua participação', 'Informe seu ID do jogo', 'Falta 1 membro confirmar']);
+    expect(registrationPendencies({ ...squad, members }, 'b')).toEqual(['Confirme sua participação', 'Falta 1 membro confirmar']);
+  });
+  it('na inscrição solo, a falta do ID do jogo continua pendente', () => {
+    const solo = { teamId: null, requiredMembers: 1, status: 'PENDING_APPROVAL' as const, waitlistPosition: null, members: [member('me', true, false)] };
+    expect(registrationPendencies(solo, 'me')).toContain('Informe seu ID do jogo');
   });
   it('avisa quando o elenco ficou menor que o mínimo (alguém recusou)', () => {
     const members = [member('cap', true), member('b', true), member('c', false)];

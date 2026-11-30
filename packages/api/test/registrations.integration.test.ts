@@ -132,15 +132,14 @@ describe.skipIf(!url)('inscrições (Postgres)', () => {
     expect((await call(null, `/tournaments/${t.id}/my-registration`)).data).toBeNull();
   });
 
-  it('squad: capitão inscreve, ID do jogo obrigatório, membros confirmam; um jogador não joga por dois squads', async () => {
+  it('squad: capitão inscreve (o ID do jogo é opcional), membros confirmam; um jogador não joga por dois squads', async () => {
     const t = await tournament(squadGame, { max: 4, type: 'TEAM' });
     const team = await db.team.create({ data: { name: 'Squad Rg', tag: `R${stamp.slice(-3)}`, captainId: ids.get('a') ?? '', members: { create: [{ userId: ids.get('a') ?? '', role: 'CAPTAIN' }, { userId: ids.get('b') ?? '' }] } } });
     const other = await db.team.create({ data: { name: 'Squad Rh', tag: `H${stamp.slice(-3)}`, captainId: ids.get('c') ?? '', members: { create: [{ userId: ids.get('c') ?? '', role: 'CAPTAIN' }, { userId: ids.get('b') ?? '' }] } } });
 
     expect(code((await register('b', t.id, team.id)).data)).toBe('NOT_CAPTAIN');
     expect(code((await register('a', t.id)).data)).toBe('TEAM_REQUIRED');
-    expect(code((await register('a', t.id, team.id)).data)).toBe('GAME_ACCOUNT_REQUIRED');
-    await db.gameAccount.createMany({ data: ['a', 'b', 'c'].map((k) => ({ userId: ids.get(k) ?? '', gameId: squadGame.id, fields: { playerId: '1' } })) });
+    // O ID do jogo é opcional no squad: o capitão se inscreve sem ele.
 
     const reg = Registration.parse((await register('a', t.id, team.id)).data);
     expect(reg).toMatchObject({ status: 'PENDING_MEMBERS', requiredMembers: 2 });

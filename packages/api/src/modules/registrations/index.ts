@@ -6,7 +6,7 @@
  * - Toda mudança de vaga numa transação com `SELECT … FOR UPDATE` no campeonato (`core.ts`).
  * - Lista de espera com promoção automática no cancelamento, na recusa e na remoção.
  * - Organizador (dono ou equipe) não se inscreve no próprio campeonato.
- * - Organização: aprovar, recusar, remover, substituir; importar CSV; exportar CSV em streaming.
+ * - Organização: aprovar, recusar, remover, substituir; importar CSV (com elenco, RN-18); exportar CSV em streaming.
  *
  * Diferenças registradas: próxima partida e colocação em "Meus campeonatos" chegam com as partidas (B2);
  * desistência e desclassificação com o campeonato em andamento, na #100; avisos por notificação, na #98.
@@ -48,6 +48,7 @@ import { listMatches } from '../../competition/bracket';
 import { replaceEntrantInPreview } from '../../competition/maintenance';
 import { revalidateTournaments } from '../../revalidate';
 import { checkInOf, countsOf, toTournamentSummary, tournamentInclude } from '../tournaments/views';
+import { createStaffRegistration, guests, importRosterChecker, normalizeGuests } from './guests';
 import { notifyConfirmed, notifyToConfirm, roster } from './roster';
 import { assertEventExclusivity, eventConflictFor } from '../events/rules';
 import { LOCKED_TX, lockTournament, registrationIdsOfUser, registrationInclude, releaseMembers, settleWaitlist, takenSlots, toRegistration, toRegistrations, tournamentForRegistration, type TournamentForRegistration, type Tx } from './core';
@@ -91,7 +92,7 @@ const involves = (userId: string): Prisma.RegistrationWhereInput => ({ OR: [{ us
 
 /** A inscrição do usuário neste campeonato: a ativa; senão, a última encerrada pela organização. */
 async function myRegistrationIn(c: AppContext, t: TournamentForRegistration, userId: string) {
-  const mine = await c.get('deps').db().registration.findMany({ where: { tournamentId: t.id, ...involves(userId) }, include: registrationInclude, orderBy: { createdAt: 'desc' } });
+  const mine = await c.get('deps').db().registration.findMany({ where: { tournamentId: t.id, status: { not: 'STAGE_ENTRANT' }, ...involves(userId) }, include: registrationInclude, orderBy: { createdAt: 'desc' } });
   return mine.find((r) => ACTIVE.includes(r.status)) ?? mine.find((r) => r.status !== 'CANCELLED');
 }
 
@@ -214,11 +215,12 @@ registrations.get('/tournaments/:id/registrations', async (c) => {
     );
   }
   const rows = await db.registration.findMany({
-    where: { tournamentId: t.id, ...(staff ? {} : { status: { in: ['CONFIRMED', 'PENDING_MEMBERS', 'PENDING_APPROVAL'] } }) },
+    where: { tournamentId: t.id, status: staff ? { not: 'STAGE_ENTRANT' } : { in: ['CONFIRMED', 'PENDING_MEMBERS', 'PENDING_APPROVAL'] } },
     include: registrationInclude,
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
-  return respond(c, z.array(Registration), await toRegistrations(db, t, rows));
+  // O ID no jogo dos jogadores sem conta só aparece para a organização (RN-18).
+  return respond(c, z.array(Registration), await toRegistrations(db, t, rows, { guestIds: staff }));
 });
 
 registrations.post('/tournaments/:id/registrations', async (c) => {
@@ -273,8 +275,8 @@ registrations.post('/tournaments/:id/registrations', async (c) => {
       // Evento "um só campeonato" (ADR-0005): ninguém do elenco pode estar em outro campeonato do evento.
       await assertEventExclusivity(tx, t.id, team ? team.members.map((m) => m.userId) : [userId], userId);
 
-      // Solo: o ID do jogo é obrigatório já na inscrição. Squad: o capitão conta como confirmado, então vale para ele também.
-      if (!(await hasGameAccount(tx, userId, t))) throw assertGameAccountMessage(t);
+      // Solo: o ID do jogo é obrigatório já na inscrição. Squad: o ID é opcional (a organização pode pedi-lo depois).
+      if (t.participantType === 'SOLO' && !(await hasGameAccount(tx, userId, t))) throw assertGameAccountMessage(t);
 
       promoted.push(...(await settleWaitlist(tx, t, now)));
       const status = initialRegistrationStatus({
@@ -337,7 +339,6 @@ registrations.post('/registrations/:id/confirm', async (c) => {
   const now = c.get('deps').now();
   const confirmedNow = await db.$transaction(async (tx) => {
     const t = await lockTournament(tx, r.tournamentId);
-    if (!(await hasGameAccount(tx, session.userId, t))) throw assertGameAccountMessage(t);
     const promoted = await settleWaitlist(tx, t, now);
     if (member.confirmedAt !== null) return promoted;
     // Confirmar é ocupar o lugar no elenco: vale a regra do evento (ADR-0005).
@@ -491,6 +492,8 @@ registrations.post('/tournaments/:id/registrations/import', async (c) => {
     const names = new Set(active.map((r) => (r.displayName ?? r.team?.name ?? r.user?.nickname ?? '').trim().toLowerCase()));
     const out: ImportRegistrationsResult = { created: 0, waitlisted: 0, skipped: [] };
     let taken = await takenSlots(tx, t.id);
+    // IDs no jogo já usados no campeonato, lidos uma vez só (RN-18).
+    const rosters = await importRosterChecker(tx, t);
     for (const [index, row] of rows.entries()) {
       const line = index + 1;
       const name = row.name.trim();
@@ -508,18 +511,16 @@ registrations.post('/tournaments/:id/registrations/import', async (c) => {
         out.skipped.push({ row: line, reason: 'As vagas acabaram e a lista de espera está desligada.' });
         continue;
       }
-      await tx.registration.create({
-        data: {
-          tournamentId: t.id,
-          displayName: name,
-          tag: row.tag?.trim() ? row.tag.trim().toUpperCase() : null,
-          importedContact: row.contact?.trim() || null,
-          importedGameId: row.gameId?.trim() || null,
-          status: hasSlot ? 'CONFIRMED' : 'WAITLIST',
-          // Um milissegundo por linha preserva a ordem do arquivo na lista de espera.
-          createdAt: new Date(now.getTime() + index),
-        },
-      });
+      // Elenco da linha (RN-18): fora do modo, repetido ou com ID que já joga por outro squad, a linha fica de fora.
+      const roster = normalizeGuests(row.members);
+      const rosterProblem = rosters.check(roster);
+      if (rosterProblem) {
+        out.skipped.push({ row: line, reason: rosterProblem });
+        continue;
+      }
+      // Um milissegundo por linha preserva a ordem do arquivo na lista de espera.
+      await createStaffRegistration(tx, t, { ...row, name }, roster, { status: hasSlot ? 'CONFIRMED' : 'WAITLIST', createdAt: new Date(now.getTime() + index) });
+      rosters.add(name, roster);
       names.add(key);
       if (hasSlot) {
         taken += 1;
@@ -553,7 +554,7 @@ registrations.get('/tournaments/:id/registrations.csv', async (c) => {
           for (;;) {
             const rows = await db.registration.findMany({ where: { tournamentId: t.id, status }, include: registrationInclude, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: PAGE, ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}) });
             if (rows.length === 0) break;
-            const views = await toRegistrations(db, t, rows);
+            const views = await toRegistrations(db, t, rows, { guestIds: true });
             const extra = new Map(rows.map((r) => [r.id, r]));
             const body = registrationsToCsv(views.map((v) => ({ ...v, contact: extra.get(v.id)?.importedContact ?? null, gameAccountId: extra.get(v.id)?.importedGameId ?? null })));
             // Tira o BOM e o cabeçalho que `registrationsToCsv` coloca em cada lote.
@@ -576,3 +577,5 @@ registrations.get('/tournaments/:id/registrations.csv', async (c) => {
 
 // Elenco do squad: escalar, tirar e remanejar (`roster.ts`).
 registrations.route('/', roster);
+// Inscrito avulso e elenco sem conta, montados pela organização (`guests.ts`, RN-18).
+registrations.route('/', guests);

@@ -28,6 +28,7 @@ const labels = {
   REJECTED: 'Recusada',
   WITHDRAWN: 'Desistência',
   DISQUALIFIED: 'Desclassificado',
+  STAGE_ENTRANT: 'Jogador da fase',
   ACTIVE: 'Ativo',
   COMPLETED: 'Concluída',
   SUSPENDED: 'Suspenso',

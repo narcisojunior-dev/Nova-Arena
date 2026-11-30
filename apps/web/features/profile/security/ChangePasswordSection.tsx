@@ -7,7 +7,6 @@ import { KeyRound } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { errorMessage } from '@/shared/api/client';
 import { useChangePassword } from '@/shared/api/hooks/account';
-import { useLoginMethods } from '@/shared/api/hooks/login-methods';
 import { useT } from '@/shared/i18n/react';
 import { FormAlert } from '@/features/auth/AuthParts';
 import { applyFieldErrors, hasFieldErrors } from '@/features/auth/formErrors';
@@ -16,9 +15,8 @@ import { messages } from '../messages';
 
 const FIELDS = ['currentPassword', 'newPassword'] as const;
 
-/** Trocar a senha (issue #69). Conta sem senha (só Google/Discord) define a primeira em "Jeitos de entrar". */
+/** Trocar a senha (issue #69). */
 export function ChangePasswordSection() {
-  const methods = useLoginMethods();
   const change = useChangePassword();
   const t = useT(messages, 'ChangePasswordSection');
   const toast = useToast();
@@ -33,9 +31,6 @@ export function ChangePasswordSection() {
   const newPassword = useWatch({ control, name: 'newPassword' });
   const currentPasswordField = register('currentPassword');
   const newPasswordField = register('newPassword');
-
-  // Sem senha ainda: quem cuida é a seção "Jeitos de entrar".
-  if (methods.data && !methods.data.hasPassword) return null;
 
   return (
     <section aria-labelledby="seguranca-senha" className="flex flex-col gap-3">

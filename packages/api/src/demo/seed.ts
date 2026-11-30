@@ -47,7 +47,6 @@ interface DemoUser {
   roles: ('SUPER_ADMIN' | 'ADMIN' | 'ORGANIZER' | 'PARTICIPANT')[];
   verifiedOrganizer: boolean;
   twoFactorEnabled: boolean;
-  oauthLinks?: { provider: 'google' | 'discord'; email: string | null; linkedAt: Iso }[];
   gameAccounts: { gameId: string; fields: Record<string, string>; updatedAt?: Iso }[];
   organizerLimits: { maxActiveTournaments: number; allowedGameIds: string[] } | null;
   createdAt: Iso;
@@ -260,10 +259,6 @@ export async function seedDemo(db: PrismaClient, env: Env, data: DemoData, opts:
     skipDuplicates: true,
   });
   await db.gameAccount.createMany({ data: data.users.flatMap((u) => u.gameAccounts.map((a) => ({ userId: id(u.id), gameId: id(a.gameId), fields: json(a.fields), ...(a.updatedAt ? { createdAt: new Date(a.updatedAt) } : {}) }))), skipDuplicates: true });
-  await db.oAuthAccount.createMany({
-    data: data.users.flatMap((u) => (u.oauthLinks ?? []).map((l) => ({ userId: id(u.id), provider: l.provider, providerAccountId: `demo-${u.id}-${l.provider}`, email: l.email, emailVerified: true, createdAt: new Date(l.linkedAt) }))),
-    skipDuplicates: true,
-  });
   if (opts.totpSecret) {
     for (const u of data.users.filter((x) => x.twoFactorEnabled)) {
       await db.twoFactor.upsert({ where: { userId: id(u.id) }, create: { userId: id(u.id), secretEnc: encryptSecret(env, id(u.id), opts.totpSecret), enabledAt: new Date(u.createdAt), recoveryCodesHash: [] }, update: {} });

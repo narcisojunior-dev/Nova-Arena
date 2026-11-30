@@ -36,7 +36,6 @@ export interface DbUser {
   verifiedOrganizer: boolean;
   twoFactorEnabled: boolean;
   /** Provedores de login social vinculados (protótipo: só para a tela de Segurança). */
-  oauthLinks?: { provider: 'google' | 'discord'; email: string | null; linkedAt: string }[];
   /** Outros aparelhos com sessão aberta (protótipo: só para a tela de Segurança). `undefined` = demonstração padrão. */
   otherDevices?: { id: string; device: string; ip: string | null; createdAt: string; lastUsedAt: string }[];
   gameAccounts: GameAccount[];
@@ -108,6 +107,13 @@ export interface DbRegistrationMember {
   isSub: boolean;
   confirmedAt: string | null;
 }
+/** Jogador sem conta no elenco de uma inscrição criada pela organização (RN-18). */
+export interface DbRegistrationGuest {
+  id: string;
+  name: string;
+  gameId: string | null;
+  isSub: boolean;
+}
 export interface DbRegistration {
   id: string;
   tournamentId: string;
@@ -120,6 +126,8 @@ export interface DbRegistration {
   seed: number | null;
   statusReason: string | null;
   members: DbRegistrationMember[];
+  /** Elenco sem conta (RN-18). Opcional: as inscrições gravadas antes dele não têm o campo. */
+  guests?: DbRegistrationGuest[];
   reservedUntil: string | null;
   createdAt: string;
 }

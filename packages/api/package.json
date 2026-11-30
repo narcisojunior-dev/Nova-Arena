@@ -25,21 +25,20 @@
     "@upstash/ratelimit": "^2.2.1",
     "@upstash/redis": "^1.41.0",
     "@vercel/blob": "^2.9.0",
-    "ably": "^2.30.0",
     "@vercel/edge-config": "^1.5.1",
-    "arctic": "^3.7.0",
+    "ably": "^2.30.0",
     "botid": "^1.5.13",
-    "hono": "^4.13.18",
-    "jose": "^6.2.17",
+    "hono": "^4.13.21",
+    "jose": "^6.2.18",
     "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@nova/config": "workspace:*",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.6.11",
     "@types/web-push": "^3.6.4",
-    "eslint": "^10.14.0",
-    "typescript": "^5.9.0",
-    "vitest": "^5.1.0"
+    "eslint": "^10.15.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1"
   }
 }

@@ -60,7 +60,7 @@ Interações por **webhook HTTP** numa Vercel Function. Não há processo contí
 | `POST /jobs/discord/announce` | Job do QStash que entrega o aviso no canal. |
 | `POST /jobs/discord/reminder` | Job do QStash que avisa "partida em 15 minutos". Uma mensagem de horário antigo, de partida reagendada, não faz nada. |
 
-- **Vínculo de conta:** quem chama um comando é identificado pela conta do Discord vinculada à conta Nova Arena, pelo login com Discord que já existe (`oauth_accounts`). Essa conta se vincula em Minha conta → Segurança.
+- **Vínculo de conta:** quem chama um comando é identificado pela conta do Discord vinculada à conta Nova Arena em `oauth_accounts`. O login com Discord foi removido (ADR-0007): **hoje não há como criar esse vínculo**, então os comandos do bot só respondem a quem já tinha o vínculo. Reativar o bot pede outro jeito de vincular (ex.: código gerado em Minha conta).
 - **Avisos automáticos:** saem pelos mesmos eventos de `notify`/`publish`:
 
   | Evento | Onde o aviso é disparado |

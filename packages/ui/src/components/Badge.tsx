@@ -75,6 +75,7 @@ export type Status =
   | 'REJECTED'
   | 'WITHDRAWN'
   | 'DISQUALIFIED'
+  | 'STAGE_ENTRANT'
   | 'ACTIVE'
   | 'COMPLETED'
   | 'SUSPENDED'
@@ -114,6 +115,7 @@ const statusMap: Record<Status, { label: string; tone: BadgeTone; icon: LucideIc
   REJECTED: { label: 'Recusada', tone: 'danger', icon: XCircle },
   WITHDRAWN: { label: 'Desistência', tone: 'neutral', icon: Flag },
   DISQUALIFIED: { label: 'Desclassificado', tone: 'danger', icon: UserX },
+  STAGE_ENTRANT: { label: 'Jogador da fase', tone: 'neutral', icon: CircleDot },
   ACTIVE: { label: 'Ativo', tone: 'primary', icon: CircleDot },
   COMPLETED: { label: 'Concluída', tone: 'neutral', icon: CheckCircle2 },
   SUSPENDED: { label: 'Suspenso', tone: 'warning', icon: PauseCircle },

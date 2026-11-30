@@ -14,7 +14,6 @@ import { createLogger, requestIdFrom, type LogSink } from './logger';
 import { db as defaultDb } from '@nova/db';
 import { defaultMailer } from './mail';
 import { vercelBotCheck } from './auth/bot';
-import { arcticFactory } from './auth/oauth';
 import { hibpBreachCheck } from './auth/password-policy';
 import { account } from './modules/account';
 import { memoryCache, upstashCache, type Cache } from './cache';
@@ -43,7 +42,6 @@ import { uploads } from './modules/uploads';
 import { users } from './modules/users';
 import { vercelBlobStore } from './uploads/store';
 import { auth } from './modules/auth';
-import { oauth } from './modules/oauth';
 import { databaseCheck, health, qstashCheck, redisCheck } from './modules/health';
 import { memoryLimiter, requireSameOrigin, upstashLimiter, type RateLimiter } from './security';
 import { adminArea } from './auth/admin';
@@ -67,12 +65,12 @@ export const SLOW_READ_MS = 300;
 export const SLOW_WRITE_MS = 600;
 
 /**
- * Módulos registrados. Entram, na ordem do B1: auth (#67 ✓, OAuth #68 ✓), users e me (#72), roles e audit (#70: `auth/rbac.ts` ✓; rotas na #72),
+ * Módulos registrados. Entram, na ordem do B1: auth (#67 ✓), users e me (#72), roles e audit (#70: `auth/rbac.ts` ✓; rotas na #72),
  * uploads (#73), games (#74), tournaments (#75, #76), teams (#78), registrations (#79). B2: chave (#82), partidas (#83, #84),
  * resultados e histórico (#85, #86), fases (#87, #88), desistência e encerramento (#88, #100), envios e disputas (#90),
  * perfil competitivo (#89).
  */
-const modules = [health, auth, oauth, account, users, uploads, games, tournaments, publicTournaments, staffInvites, jobs, teams, registrations, competition, matches, results, stages, closing, submissions, stats, twoFactor, realtime, notifications, notificationJobs, push, pushJobs, ...adminModules, reports, site, productEvents, seasons, leagues, events, discord, chat, calendar, fraud, privacy];
+const modules = [health, auth, account, users, uploads, games, tournaments, publicTournaments, staffInvites, jobs, teams, registrations, competition, matches, results, stages, closing, submissions, stats, twoFactor, realtime, notifications, notificationJobs, push, pushJobs, ...adminModules, reports, site, productEvents, seasons, leagues, events, discord, chat, calendar, fraud, privacy];
 
 export interface CreateAppOptions {
   /** Variáveis já validadas; padrão: as do processo, validadas na primeira requisição. */
@@ -106,7 +104,6 @@ export function createApp(options: CreateAppOptions = {}) {
         return limiter;
       }),
     mailer: options.deps?.mailer ?? defaultMailer,
-    oauth: options.deps?.oauth ?? arcticFactory,
     breached: options.deps?.breached ?? hibpBreachCheck,
     botCheck: options.deps?.botCheck ?? vercelBotCheck,
     blob: options.deps?.blob ?? vercelBlobStore,

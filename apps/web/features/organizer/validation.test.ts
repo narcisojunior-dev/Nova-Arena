@@ -280,3 +280,39 @@ describe('isRichTextEmpty', () => {
     expect(isRichTextEmpty('<p>Regra 1</p>')).toBe(false);
   });
 });
+
+describe('fase em outro modo de jogo (RN-19)', () => {
+  const squadBr = stage('BATTLE_ROYALE', 'sm_ff_padrao', { drops: 3, lobbySize: 12 }, { type: 'TOP_N_OVERALL', n: 4, repechage: 0 }, 'Squads');
+  const soloFinal = (patch: Partial<StageConfig> = {}) => stage('BATTLE_ROYALE', 'sm_ff_padrao', { drops: 3, lobbySize: 48, gameModeId: ffSolo.id, ...patch }, null, 'Solo');
+  const ctx = { maxParticipants: 12, game: ff, mode: ffSquad };
+
+  it('os squads classificados viram os seus jogadores no fluxo (4 squads × 4 = 16)', () => {
+    const stages = [squadBr, soloFinal()];
+    expect(computeStageFlow(stages, 12).map((f) => f.entrants)).toEqual([12, 4]);
+    expect(computeStageFlow(stages, 12, [4, 1]).map((f) => f.entrants)).toEqual([12, 16]);
+  });
+
+  it('a fase Solo a partir da 2ª fase é válida: sala até 48 jogadores e pontuação de Battle Royale', () => {
+    expect(validateStages([squadBr, soloFinal()], ctx)).toEqual([]);
+  });
+
+  it('a 1ª fase não pode trocar o modo do campeonato', () => {
+    const issues = validateStages([soloFinal(), stage('BATTLE_ROYALE', 'sm_ff_padrao', {}, null)], ctx);
+    expect(issues.some((i) => i.stageIndex === 0 && i.field === 'config' && i.message.includes('primeira fase'))).toBe(true);
+  });
+
+  it('modo que não existe no jogo é recusado', () => {
+    const issues = validateStages([squadBr, soloFinal({ gameModeId: 'm_nao_existe' })], ctx);
+    expect(issues.some((i) => i.stageIndex === 1 && i.message.includes('não existe'))).toBe(true);
+  });
+
+  it('a final individual recebe os jogadores e avisa quando não cabem na sala', () => {
+    const issues = validateStages([squadBr, soloFinal({ lobbySize: 12 })], ctx);
+    expect(issues.some((i) => i.stageIndex === 1 && i.field === 'config' && i.message.includes('16'))).toBe(true);
+  });
+
+  it('formato de duelo não serve num modo individual de Battle Royale', () => {
+    const duel = stage('SINGLE_ELIM', 'sm_ff_padrao', { gameModeId: ffSolo.id }, null, 'Mata-mata solo');
+    expect(validateStages([squadBr, duel], ctx).some((i) => i.stageIndex === 1 && i.field === 'format')).toBe(true);
+  });
+});

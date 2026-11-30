@@ -37,7 +37,6 @@ Depois de instalar, confira em Settings → Environment Variables se os nomes ba
 
 ### 4. Fora do Marketplace
 - [ ] Conta no **Ably** e uma chave com permissão de publicar e emitir token → `ABLY_API_KEY`.
-- [ ] **OAuth Google** (Google Cloud Console) e **OAuth Discord** (Discord Developer Portal). As URLs de retorno de cada ambiente estão no `.env.example`.
 
 ### 5. Segredos gerados pelo time
 Gere um valor **diferente por ambiente** e cadastre como *Sensitive*:
