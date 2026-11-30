@@ -1,6 +1,6 @@
 /** Módulo `auth` da API simulada: cadastro, login, sessão, verificação de e-mail e recuperação de senha. */
 import { http } from 'msw';
-import { ChangeEmailInput, ChangePasswordInput, describeDevice, ForgotPasswordInput, LoginInput, OAuthProviderName, RegisterInput, ResetPasswordInput, SetPasswordInput, TwoFactorVerifyInput, UsernameRegisterInput, VerifyEmailInput, usernameIdentityEmail, weakPasswordReason } from '@nova/schemas';
+import { ChangeEmailInput, ChangePasswordInput, describeDevice, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput, TwoFactorVerifyInput, UsernameRegisterInput, VerifyEmailInput, usernameIdentityEmail, weakPasswordReason } from '@nova/schemas';
 import { db, nowIso, save, setSessionUserId, uid, type DbUser } from '../db';
 import { badRequest, body, conflict, currentUser, handle, HttpProblem, json, noContent, notFound, requireUser, url } from '../http';
 import { toMe } from '../views';

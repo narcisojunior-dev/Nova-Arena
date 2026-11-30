@@ -22,6 +22,11 @@ export function usernameIdentityEmail(username: string): string {
   return `${username.trim().toLowerCase()}@local.novaarena.invalid`;
 }
 
+/** Reconhece identidades internas de contas que não têm um endereço de contato. */
+export function isUsernameIdentityEmail(email: string): boolean {
+  return email.toLowerCase().endsWith('@local.novaarena.invalid');
+}
+
 export const Password = z
   .string()
   .min(8, 'A senha precisa de pelo menos 8 caracteres')
