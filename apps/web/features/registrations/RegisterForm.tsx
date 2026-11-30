@@ -87,7 +87,7 @@ export function RegisterForm({ tournament, game, viewerId, waitlistPosition, mis
     });
   }
 
-  if (missingGameAccount) return <GameAccountWarning gameId={game.id} gameName={game.name} context="register" />;
+  if (missingGameAccount && !isTeam) return <GameAccountWarning gameId={game.id} gameName={game.name} context="register" />;
 
   const acceptLabel = t.rich('aceite', {
     link: (chunks) => (
@@ -98,6 +98,9 @@ export function RegisterForm({ tournament, game, viewerId, waitlistPosition, mis
   });
 
   return (
+    <div className="flex flex-col gap-4">
+      {/* Squad: o ID do jogo é opcional, então o aviso não impede a inscrição. */}
+      {isTeam && missingGameAccount && <GameAccountWarning gameId={game.id} gameName={game.name} context="confirm" />}
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
       {isTeam &&
         (teams.isPending ? (
@@ -177,5 +180,6 @@ export function RegisterForm({ tournament, game, viewerId, waitlistPosition, mis
         }}
       />
     </form>
+    </div>
   );
 }

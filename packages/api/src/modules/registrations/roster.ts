@@ -122,12 +122,6 @@ async function loadForRoster(tx: Tx, id: string, tournamentId?: string): Promise
 
 const squadName = (r: { displayName: string | null; team: { name: string } | null }) => r.displayName ?? r.team?.name ?? 'squad';
 
-async function hasGameAccount(tx: Tx, userId: string, t: TournamentForRegistration): Promise<boolean> {
-  const required = Array.isArray(t.game.requiredAccountFields) && t.game.requiredAccountFields.length > 0;
-  if (!required) return true;
-  return (await tx.gameAccount.count({ where: { userId, gameId: t.game.id } })) > 0;
-}
-
 /**
  * Coloca o jogador no elenco, com as conferências de vaga no elenco, exclusividade por campeonato e
  * elegibilidade. `confirmed`: a organização escalou (ou o jogador escolheu entrar no squad) e já conta.
@@ -197,7 +191,8 @@ export async function joinOpenRosters(c: AppContext, userId: string, teamId: str
         if (!ACTIVE_REGISTRATION_STATUSES.includes(r.status)) return null;
         if (!rosterNeedsPlayers({ members: r.members.length, confirmedMembers: r.members.filter((m) => m.confirmedAt !== null).length }, t.gameMode)) return null;
         const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, nickname: true } });
-        const confirmed = await hasGameAccount(tx, userId, t);
+        // Quem entra pelo link do squad já fica confirmado: o ID do jogo é opcional.
+        const confirmed = true;
         await addToRoster(tx, t, r, user, { confirmed, now });
         const became = await settleRosterStatus(tx, t, r.id);
         return { join: { registrationId: r.id, tournamentId: t.id, tournamentName: t.name, tournamentSlug: t.slug, confirmed }, became };
@@ -292,8 +287,6 @@ roster.post('/registrations/:id/members', async (c) => {
       const member = r.teamId ? await tx.teamMember.findUnique({ where: { teamId_userId: { teamId: r.teamId, userId: user.id } } }) : null;
       if (!member) throw badRequest(`${user.nickname} não faz parte do squad. Convide o jogador para o squad primeiro.`, 'NOT_A_MEMBER', { userId: 'Escolha um membro do squad.' });
       preferSub = member.isSub;
-    } else if (!(await hasGameAccount(tx, user.id, t))) {
-      throw conflict(`${user.nickname} ainda não informou o ID de ${t.game.name} em Minha conta. Sem ele, não dá para entrar no elenco.`, 'GAME_ACCOUNT_REQUIRED');
     }
     // A organização decidiu (e combinou com o jogador): entra confirmado. Escalado pelo capitão confirma sozinho.
     await addToRoster(tx, t, r, user, { confirmed: !actor.asCaptain, now, ...(preferSub !== undefined ? { preferSub } : {}) });
@@ -357,7 +350,6 @@ roster.post('/registrations/:id/members/:userId/move', async (c) => {
     const member = from.members.find((m) => m.userId === userId);
     if (!member) throw notFound('Jogador no elenco');
     if (from.team?.captainId === userId) throw conflict('Este jogador é o capitão do squad. Peça para ele passar a capitania antes de trocar de squad.', 'CAPTAIN_IN_ROSTER');
-    if (!(await hasGameAccount(tx, userId, t))) throw conflict(`${member.user.nickname} ainda não informou o ID de ${t.game.name} em Minha conta. Sem ele, não dá para entrar no elenco.`, 'GAME_ACCOUNT_REQUIRED');
     // Sai primeiro: a exclusividade por campeonato vale para a linha nova.
     await tx.registrationMember.delete({ where: { id: member.id } });
     await addToRoster(tx, t, to, { id: userId, nickname: member.user.nickname }, { confirmed: true, now });

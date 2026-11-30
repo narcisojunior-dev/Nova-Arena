@@ -237,7 +237,8 @@ export const handlers = [
       assertEventExclusivity(t, team ? team.members.map((m) => m.userId) : [user.id], user.id);
 
       // Solo: o ID do jogo é obrigatório já na inscrição. Squad: o capitão conta como confirmado, então vale para ele também.
-      assertGameAccount(user, t);
+      // Squad: o ID do jogo é opcional. Solo: obrigatório.
+      if (t.participantType === 'SOLO') assertGameAccount(user, t);
 
       settleWaitlist(t);
       const status = initialRegistrationStatus({
@@ -286,7 +287,6 @@ export const handlers = [
       if (!r.teamId || !member) throw forbidden('Você não está no elenco desta inscrição.');
       if (!isActive(r)) throw conflict('Esta inscrição não está mais ativa.', 'REGISTRATION_INACTIVE');
       if (!CONFIRMATION_STATUSES.includes(t.status)) throw conflict('O campeonato já começou: não dá mais para confirmar participação.', 'CONFIRMATION_CLOSED');
-      assertGameAccount(user, t);
 
       settleWaitlist(t);
       if (member.confirmedAt === null) {

@@ -120,22 +120,22 @@ describe.skipIf(!url)('elenco e avisos da inscrição (Postgres)', () => {
     expect((await notes('a', 'TEAM_INVITE')).some((n) => n.title.startsWith('Novo jogador'))).toBe(true);
   });
 
-  it('sem o ID do jogo, entra no elenco pendente e recebe o aviso para confirmar; squad que não espera ninguém não muda', async () => {
+  it('sem o ID do jogo, entra no elenco já confirmado (o ID é opcional); squad que não espera ninguém não muda', async () => {
     const t = await tournament();
     const sq = await team('d', []);
     // Squad que perdeu gente depois de inscrito (sem reserva de vaga): monta a inscrição direto.
     const reg = await db.registration.create({ data: { tournamentId: t.id, teamId: sq.id, status: 'PENDING_MEMBERS', members: { create: { tournamentId: t.id, userId: id('d'), isCaptain: true, confirmedAt: new Date() } } } });
     const link = TeamInvite.parse((await call('d', `/teams/${sq.id}/invites`, { method: 'POST', body: { kind: 'link' } })).data);
     const joined = AcceptTeamInviteResult.parse((await call('semid', `/team-invites/${link.code}/accept`, { method: 'POST' })).data);
-    expect(joined.rosters.map((r) => r.confirmed)).toEqual([false]);
-    expect((await mine('d', t.id)).status).toBe('PENDING_MEMBERS');
-    expect((await notes('semid', 'TEAM_INVITE')).some((n) => n.title === `Confirme sua participação em ${t.name}`)).toBe(true);
+    expect(joined.rosters.map((r) => r.confirmed)).toEqual([true]);
+    expect((await mine('d', t.id)).status).toBe('CONFIRMED');
+    expect((await notes('semid', 'TEAM_INVITE')).some((n) => n.title === `Confirme sua participação em ${t.name}`)).toBe(false);
 
-    // Com o elenco cheio (2 + 1 reserva), o próximo entra só no squad.
+    // Com o elenco completo (o mínimo já confirmou), os próximos entram só no squad.
     await call('e', `/team-invites/${link.code}/accept`, { method: 'POST' });
     const third = AcceptTeamInviteResult.parse((await call('f', `/team-invites/${link.code}/accept`, { method: 'POST' })).data);
     expect(third.rosters).toEqual([]);
-    expect((await db.registrationMember.count({ where: { registrationId: reg.id } }))).toBe(3);
+    expect((await db.registrationMember.count({ where: { registrationId: reg.id } }))).toBe(2);
   });
 
   it('capitão escala e tira membros do squad até a trava de elenco; depois só a organização', async () => {
@@ -179,7 +179,6 @@ describe.skipIf(!url)('elenco e avisos da inscrição (Postgres)', () => {
     expect(added.registrations[0]?.members.find((m) => m.userId === id('e'))?.confirmedAt).not.toBeNull();
     expect(code((await call('dono', `/registrations/${r2.id}/members`, { method: 'POST', body: { userId: id('e') } })).data)).toBe('PLAYER_IN_OTHER_TEAM');
     expect(code((await call('dono', `/registrations/${r1.id}/members`, { method: 'POST', body: { userId: id('f') } })).data)).toBe('ROSTER_FULL');
-    expect(code((await call('dono', `/registrations/${r2.id}/members`, { method: 'POST', body: { userId: id('semid') } })).data)).toBe('GAME_ACCOUNT_REQUIRED');
     expect(code((await call('dono', `/registrations/${r2.id}/members`, { method: 'POST', body: { nickname: 'ninguem-existe' } })).data)).toBe('USER_NOT_FOUND');
 
     // Remanejar: B sai do squad 1 e entra no 2 (squad 1 fica com A e o reserva E: continua com 2 confirmados).

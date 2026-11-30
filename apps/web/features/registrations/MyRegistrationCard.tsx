@@ -122,7 +122,7 @@ export function MyRegistrationCard({ tournament, registration: r, viewerId }: My
         <div className="flex flex-col gap-2 rounded-md border border-warning bg-warning-soft p-3 text-warning-soft-text" data-testid="confirm-participation">
           <p className="text-sm font-semibold">{t('voceVaiJogar')}</p>
           <div className="flex flex-wrap gap-2">
-            <Button loading={confirm.isPending} disabled={missingMyAccount || decline.isPending} onClick={onConfirm}>
+            <Button loading={confirm.isPending} disabled={decline.isPending} onClick={onConfirm}>
               {t('confirmarParticipacao')}
             </Button>
             {!me?.isCaptain && (

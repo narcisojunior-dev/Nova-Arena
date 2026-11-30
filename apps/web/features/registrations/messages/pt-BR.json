@@ -2,7 +2,7 @@
   "GameAccountWarning": {
     "faltaId": "Falta o seu ID de {jogo}.",
     "paraInscrever": "A organização precisa dele para montar as partidas. Informe aqui e siga com a inscrição.",
-    "paraConfirmar": "Informe aqui para poder confirmar sua participação.",
+    "paraConfirmar": "É opcional: informe aqui para a organização conferir seu perfil nas partidas. Você pode confirmar sem ele.",
     "salvar": "Salvar meu ID de {jogo}",
     "salvo": "ID de {jogo} salvo",
     "agoraInscreva": "Agora é só se inscrever.",

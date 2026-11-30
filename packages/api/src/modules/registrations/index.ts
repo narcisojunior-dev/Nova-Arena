@@ -275,8 +275,8 @@ registrations.post('/tournaments/:id/registrations', async (c) => {
       // Evento "um só campeonato" (ADR-0005): ninguém do elenco pode estar em outro campeonato do evento.
       await assertEventExclusivity(tx, t.id, team ? team.members.map((m) => m.userId) : [userId], userId);
 
-      // Solo: o ID do jogo é obrigatório já na inscrição. Squad: o capitão conta como confirmado, então vale para ele também.
-      if (!(await hasGameAccount(tx, userId, t))) throw assertGameAccountMessage(t);
+      // Solo: o ID do jogo é obrigatório já na inscrição. Squad: o ID é opcional (a organização pode pedi-lo depois).
+      if (t.participantType === 'SOLO' && !(await hasGameAccount(tx, userId, t))) throw assertGameAccountMessage(t);
 
       promoted.push(...(await settleWaitlist(tx, t, now)));
       const status = initialRegistrationStatus({
@@ -339,7 +339,6 @@ registrations.post('/registrations/:id/confirm', async (c) => {
   const now = c.get('deps').now();
   const confirmedNow = await db.$transaction(async (tx) => {
     const t = await lockTournament(tx, r.tournamentId);
-    if (!(await hasGameAccount(tx, session.userId, t))) throw assertGameAccountMessage(t);
     const promoted = await settleWaitlist(tx, t, now);
     if (member.confirmedAt !== null) return promoted;
     // Confirmar é ocupar o lugar no elenco: vale a regra do evento (ADR-0005).
