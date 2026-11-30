@@ -1,6 +1,6 @@
 /** Módulo `auth` da API simulada: cadastro, login, sessão, verificação de e-mail e recuperação de senha. */
 import { http } from 'msw';
-import { ChangeEmailInput, ChangePasswordInput, describeDevice, ForgotPasswordInput, LoginInput, OAuthProviderName, RegisterInput, ResetPasswordInput, SetPasswordInput, TwoFactorVerifyInput, VerifyEmailInput, weakPasswordReason } from '@nova/schemas';
+import { ChangeEmailInput, ChangePasswordInput, describeDevice, ForgotPasswordInput, LoginInput, OAuthProviderName, RegisterInput, ResetPasswordInput, SetPasswordInput, TwoFactorVerifyInput, UsernameRegisterInput, VerifyEmailInput, usernameIdentityEmail, weakPasswordReason } from '@nova/schemas';
 import { db, nowIso, save, setSessionUserId, uid, type DbUser } from '../db';
 import { badRequest, body, conflict, currentUser, handle, HttpProblem, json, noContent, notFound, requireUser, url } from '../http';
 import { toMe } from '../views';
@@ -45,11 +45,13 @@ export const handlers = [
     url('/auth/register'),
     handle(async ({ request }) => {
       if (!isFlagEnabled('publicSignup')) throw new HttpProblem(403, 'O cadastro público está fechado no momento.', 'SIGNUP_CLOSED');
-      const input = await body(request, RegisterInput);
-      assertNotWeak(input.password, { nickname: input.nickname, email: input.email });
+      const input = await body(request, RegisterInput.or(UsernameRegisterInput));
+      const usernameOnly = 'mode' in input;
+      const email = usernameOnly ? usernameIdentityEmail(input.nickname) : input.email;
+      assertNotWeak(input.password, { nickname: input.nickname, email });
       const d = db();
-      if (d.users.some((u) => u.email.toLowerCase() === input.email.toLowerCase())) {
-        throw new HttpProblem(409, 'Já existe uma conta com este e-mail.', 'EMAIL_TAKEN', { email: 'Já existe uma conta com este e-mail.' });
+      if (d.users.some((u) => u.email.toLowerCase() === email.toLowerCase())) {
+        throw new HttpProblem(409, 'Já existe uma conta com este e-mail ou nome de usuário.', 'EMAIL_TAKEN', { nickname: 'Este nome de usuário já está em uso.' });
       }
       if (d.users.some((u) => u.nickname.toLowerCase() === input.nickname.toLowerCase())) {
         throw new HttpProblem(409, 'Este apelido já está em uso.', 'NICKNAME_TAKEN', { nickname: 'Este apelido já está em uso.' });
@@ -57,11 +59,12 @@ export const handlers = [
       const now = nowIso();
       const user: DbUser = {
         id: uid('u'),
-        email: input.email,
+        email,
         nickname: input.nickname,
         password: input.password,
-        emailVerified: false,
-        birthDate: input.birthDate,
+        // Contas sem e-mail usam um identificador interno e não passam por verificação de caixa postal.
+        emailVerified: usernameOnly,
+        birthDate: usernameOnly ? null : input.birthDate,
         avatarUrl: null,
         country: 'Brasil',
         state: null,
@@ -78,9 +81,9 @@ export const handlers = [
         lastSeenAt: now,
       };
       d.users.push(user);
-      // No protótipo o "e-mail" de verificação é devolvido na resposta, para a tela mostrar o link.
-      const token = uid('verify');
-      d.emailTokens.push({ token, userId: user.id, type: 'VERIFY', usedAt: null });
+      // Só gera link de verificação para contas com endereço de e-mail real.
+      const token = usernameOnly ? null : uid('verify');
+      if (token) d.emailTokens.push({ token, userId: user.id, type: 'VERIFY', usedAt: null });
       save();
       setSessionUserId(user.id);
       return json({ user: toMe(user), devVerifyToken: token }, 201);

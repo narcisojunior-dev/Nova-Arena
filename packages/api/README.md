@@ -16,6 +16,10 @@ A API simulada (`apps/web/mocks/handlers/*.ts`) é a especificação executável
 | `src/errors.ts` | `HttpProblem` e atalhos (`badRequest`, `unauthorized`, `forbidden`, `notFound`, `conflict`), no mesmo formato da API simulada. |
 | `src/logger.ts` | Uma linha JSON por evento, sempre com `requestId`. Nunca registre senha, token, cookie, código de sala nem corpo de requisição. |
 | `src/modules/<módulo>/index.ts` | Um `Hono` por módulo, registrado em `modules` no `app.ts`. |
+
+## Contas por nome de usuário
+
+O cadastro público sem e-mail usa um endereço interno no domínio reservado `.invalid`, derivado do nome de usuário e guardado somente para compatibilidade com o modelo atual de contas. O servidor marca essa conta como verificada sem enviar mensagem. O cliente converte o nome informado no login para a mesma identidade antes de chamar `/auth/login`. Esse endereço não é um contato e não permite recuperação de senha por e-mail; será necessário criar um fluxo de recuperação próprio para essas contas.
 | `src/vercel.ts` | `createRouteHandler()` para a rota do Next.js. |
 
 ## Painel Admin e moderação (B2.6/B2.8)

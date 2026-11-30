@@ -1,3 +1,4 @@
+import { isUsernameIdentityEmail } from '@nova/schemas';
 import { Badge } from '@nova/ui';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
@@ -7,6 +8,14 @@ import { messages } from './messages';
 /** E-mail da conta (somente leitura) com o estado da verificação em ícone + texto. */
 export function EmailStatus({ email, verified }: { email: string; verified: boolean }) {
   const t = getT(messages, 'EmailStatus');
+  if (isUsernameIdentityEmail(email)) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium text-text">Acesso à conta</span>
+        <p className="text-sm text-muted">Nome de usuário e senha. Esta conta não tem e-mail de recuperação.</p>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm font-medium text-text">{t('email')}</span>

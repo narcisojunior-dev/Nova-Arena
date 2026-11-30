@@ -57,7 +57,7 @@ O Admin é notificado em todos os casos. A troca de responsável é auditada.
 
 ## RN-11 — Remoção de administradores
 
-- Ninguém remove o Super Admin. Só existe um Super Admin, e ele só transfere o papel.
+- Super Admins não podem ser removidos pela tela de papéis. A lista inicial de donos da plataforma é configurada pelo seed de produção (`SEED_SUPER_ADMIN_EMAILS`); eles administram o site inteiro e podem conceder papéis de Admin e Organizador.
 - Um Admin pode remover outro Admin **mais novo** no papel que ele.
 - Para remover um Admin **mais antigo**, o pedido fica pendente até o Super Admin aprovar (`AdminRemovalRequest`). Enquanto isso, o Admin alvo continua com acesso.
 - A regra pode ser desligada pelo Super Admin nas configurações (`requireApprovalForSeniorAdminRemoval`, ligada por padrão).

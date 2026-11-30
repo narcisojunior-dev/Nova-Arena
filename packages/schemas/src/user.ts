@@ -17,6 +17,11 @@ export const Nickname = z
 /** Apelido escolhido pela pessoa (cadastro e edição): além do formato, passa pelo filtro de nomes (#72). */
 export const NewNickname = Nickname.refine((v) => nameBlockReason(v, 'nickname') === null, { error: (issue) => nameBlockReason(String(issue.input), 'nickname') ?? 'Apelido inválido' });
 
+/** Identidade técnica para contas que entram só com nome de usuário; nunca é um endereço de contato. */
+export function usernameIdentityEmail(username: string): string {
+  return `${username.trim().toLowerCase()}@local.novaarena.invalid`;
+}
+
 export const Password = z
   .string()
   .min(8, 'A senha precisa de pelo menos 8 caracteres')
@@ -96,6 +101,10 @@ export const RegisterInput = z.object({
   guardianConsent: z.boolean().optional(),
 }).refine((v) => !isMinor(v.birthDate) || v.guardianConsent === true, { path: ['guardianConsent'], message: 'Menores de 18 anos precisam da autorização do responsável' });
 export type RegisterInput = z.infer<typeof RegisterInput>;
+
+/** Cadastro por nome de usuário para a versão local da Nova Arena, sem endereço de contato. */
+export const UsernameRegisterInput = z.object({ mode: z.literal('USERNAME'), nickname: NewNickname, password: Password });
+export type UsernameRegisterInput = z.infer<typeof UsernameRegisterInput>;
 
 export const LoginInput = z.object({
   email: z.email('Informe um e-mail válido'),

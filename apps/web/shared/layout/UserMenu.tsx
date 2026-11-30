@@ -1,6 +1,7 @@
 'use client';
 
 import { Avatar, Button } from '@nova/ui';
+import { isUsernameIdentityEmail } from '@nova/schemas';
 import { DropdownMenu } from 'radix-ui';
 import { ChevronDown, LayoutDashboard, LogOut, Shield, Swords, Trophy, User, Users } from 'lucide-react';
 import Link from 'next/link';
@@ -45,7 +46,7 @@ export function UserMenu() {
         <DropdownMenu.Content align="end" sideOffset={8} className="z-50 w-64 rounded-lg border border-border bg-surface p-2 text-text shadow-lg">
           <div className="px-3 py-2">
             <p className="font-semibold">{user.nickname}</p>
-            <p className="truncate text-xs text-muted">{user.email}</p>
+            <p className="truncate text-xs text-muted">{isUsernameIdentityEmail(user.email) ? 'Conta por nome de usuário' : user.email}</p>
           </div>
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
           <DropdownMenu.Item asChild className={item}>

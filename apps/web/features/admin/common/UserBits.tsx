@@ -1,4 +1,5 @@
 import type { AdminUser, Role, UserStatus } from '@nova/schemas';
+import { isUsernameIdentityEmail } from '@nova/schemas';
 import { Avatar, Badge, StatusPill } from '@nova/ui';
 import { BadgeCheck, Crown, Merge, Shield, Target, Trash2 } from 'lucide-react';
 import { useT } from '@/shared/i18n/react';
@@ -18,7 +19,7 @@ export function UserIdentity({ user, size = 'md' }: { user: Pick<AdminUser, 'nic
             <BadgeCheck className="size-4 shrink-0 text-primary-text" aria-label={t('organizadorVerificado')} role="img" />
           )}
         </span>
-        <span className="truncate text-xs font-normal text-muted">{user.email}</span>
+        <span className="truncate text-xs font-normal text-muted">{isUsernameIdentityEmail(user.email) ? 'Conta por nome de usuário' : user.email}</span>
       </span>
     </span>
   );

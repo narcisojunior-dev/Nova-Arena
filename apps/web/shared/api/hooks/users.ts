@@ -13,6 +13,7 @@ import {
   RoleInvitePreview,
   type FollowTargetType,
   type RegisterInput,
+  type UsernameRegisterInput,
   type UpdateMeInput,
 } from '@nova/schemas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -29,7 +30,7 @@ const EMPTY_FOLLOWS: FollowList = { tournaments: [], games: [] };
 export function useRegister() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: RegisterInput) => api.post('/auth/register', input, { schema: RegisterResponse }),
+    mutationFn: (input: RegisterInput | UsernameRegisterInput) => api.post('/auth/register', input, { schema: RegisterResponse }),
     onSuccess: ({ user }) => {
       // Mudou a sessão: o que estava em cache pode ser de outra pessoa.
       qc.clear();

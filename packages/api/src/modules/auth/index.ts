@@ -10,7 +10,7 @@
  * - Login com 2FA (issue #95): para quem tem 2FA ativo, `POST /auth/login` responde 202 `{ twoFactorRequired: true }`
  *   sem abrir sessão; o código (ou um de recuperação) vai em `POST /auth/2fa/verify`, que abre a sessão com `tfa`.
  */
-import { ageOn, isMinor, MIN_AGE, ForgotPasswordInput, ForgotPasswordResponse, LoginInput, Me, Ok, RegisterInput, RegisterResponse, ResendVerificationResponse, ResetPasswordInput, TwoFactorChallenge, TwoFactorVerifyInput, VerifyEmailInput } from '@nova/schemas';
+import { ageOn, isMinor, MIN_AGE, ForgotPasswordInput, ForgotPasswordResponse, LoginInput, Me, Ok, RegisterInput, RegisterResponse, ResendVerificationResponse, ResetPasswordInput, TwoFactorChallenge, TwoFactorVerifyInput, UsernameRegisterInput, VerifyEmailInput, usernameIdentityEmail } from '@nova/schemas';
 import { Hono } from 'hono';
 import { body, respond, type AppEnv } from '../../context';
 import { conflict, HttpProblem } from '../../errors';
@@ -42,27 +42,30 @@ auth.post('/auth/register', async (c) => {
   const { db, now, limiter, mailer } = c.get('deps');
   await enforceLimit(limiter(c.get('env')), RULES.register, clientIp(c.req.raw.headers), now());
   await assertHuman(c);
-  const input = await body(c, RegisterInput);
-  const email = input.email.toLowerCase();
+  const input = await body(c, RegisterInput.or(UsernameRegisterInput));
+  const usernameOnly = 'mode' in input;
+  const email = usernameOnly ? usernameIdentityEmail(input.nickname) : input.email.toLowerCase();
   const client = db();
   if (await client.user.findUnique({ where: { email }, select: { id: true } })) {
-    throw new HttpProblem(409, 'Já existe uma conta com este e-mail.', 'EMAIL_TAKEN', { email: 'Já existe uma conta com este e-mail.' });
+    throw new HttpProblem(409, usernameOnly ? 'Este nome de usuário já está em uso.' : 'Já existe uma conta com este e-mail.', usernameOnly ? 'NICKNAME_TAKEN' : 'EMAIL_TAKEN', usernameOnly ? { nickname: 'Este nome de usuário já está em uso.' } : { email: 'Já existe uma conta com este e-mail.' });
   }
   if (await client.user.findUnique({ where: { nicknameKey: input.nickname.toLowerCase() }, select: { id: true } })) {
     throw new HttpProblem(409, 'Este apelido já está em uso.', 'NICKNAME_TAKEN', { nickname: 'Este apelido já está em uso.' });
   }
   // Idade mínima da configuração do site (ADR-0001 Q5): o contrato já barra abaixo de MIN_AGE; aqui vale o valor atual.
   // Configuração indisponível: vale o piso do contrato (MIN_AGE), que já foi conferido.
-  const minAge = await siteSettings(c).then((s) => s.minAge).catch(() => MIN_AGE);
-  if (ageOn(input.birthDate, now()) < minAge) {
-    throw new HttpProblem(400, 'Confira os campos destacados.', 'VALIDATION', { birthDate: `É preciso ter pelo menos ${minAge} anos para se cadastrar` });
+  if (!usernameOnly) {
+    const minAge = await siteSettings(c).then((s) => s.minAge).catch(() => MIN_AGE);
+    if (ageOn(input.birthDate, now()) < minAge) {
+      throw new HttpProblem(400, 'Confira os campos destacados.', 'VALIDATION', { birthDate: `É preciso ter pelo menos ${minAge} anos para se cadastrar` });
+    }
   }
   await assertStrongPassword(c, input.password, { nickname: input.nickname, email });
   const passwordHash = await hashPassword(input.password);
   let user;
   try {
     user = await client.user.create({
-      data: { email, nickname: input.nickname, nicknameKey: input.nickname.toLowerCase(), passwordHash, birthDate: new Date(`${input.birthDate}T00:00:00Z`), guardianConsentAt: isMinor(input.birthDate, now()) ? now() : null, country: 'Brasil', lastSeenAt: now(), roles: { create: { role: 'PARTICIPANT' } } },
+      data: { email, emailVerified: usernameOnly, nickname: input.nickname, nicknameKey: input.nickname.toLowerCase(), passwordHash, birthDate: usernameOnly ? null : new Date(`${input.birthDate}T00:00:00Z`), guardianConsentAt: !usernameOnly && isMinor(input.birthDate, now()) ? now() : null, country: 'Brasil', lastSeenAt: now(), roles: { create: { role: 'PARTICIPANT' } } },
       include: meInclude,
     });
   } catch (error) {
@@ -70,8 +73,8 @@ auth.post('/auth/register', async (c) => {
     if (error instanceof Error && 'code' in error && (error as { code?: string }).code === 'P2002') throw conflict('Este e-mail ou apelido acabou de ser usado. Tente outro.', 'EMAIL_OR_NICKNAME_TAKEN');
     throw error;
   }
-  const token = await createEmailToken(c, user.id, 'VERIFY');
-  await mailer(c.get('env'), c.get('log')).send(email, { template: 'VERIFY_EMAIL', data: { nickname: user.nickname, link: linkFor(c, '/verificar-email', token) } });
+  const token = usernameOnly ? null : await createEmailToken(c, user.id, 'VERIFY');
+  if (token) await mailer(c.get('env'), c.get('log')).send(email, { template: 'VERIFY_EMAIL', data: { nickname: user.nickname, link: linkFor(c, '/verificar-email', token) } });
   await startSession(c, user);
   return respond(c, RegisterResponse, { user: toMe(user) }, 201);
 });

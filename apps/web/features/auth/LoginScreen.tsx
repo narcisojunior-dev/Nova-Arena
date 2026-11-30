@@ -1,32 +1,28 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LoginInput } from '@nova/schemas';
+import { usernameIdentityEmail } from '@nova/schemas';
 import { Button, Input } from '@nova/ui';
+import { z } from 'zod';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { errorMessage } from '@/shared/api/client';
-import { useT } from '@/shared/i18n/react';
 import { useLogin, useSession } from '@/shared/session/useSession';
 import { AuthHeader, AuthSkeleton, FormAlert, textLink } from './AuthParts';
-import { messages } from './messages';
-import { oauthErrorMessage } from './oauthErrors';
 import { safeNext, withNext } from './safeNext';
-import { SocialButtons } from './SocialButtons';
 import { TwoFactorStep } from './TwoFactorStep';
+const LocalLoginInput = z.object({ username: z.string().min(1, 'Informe seu nome de usuário'), password: z.string().min(1, 'Informe sua senha') });
+type LocalLoginInput = z.infer<typeof LocalLoginInput>;
 
 /**
- * `/entrar`: e-mail + senha, com volta para a página de origem (`?next=`). Para quem tem a verificação em duas
+ * `/entrar`: nome de usuário + senha, com volta para a página de origem (`?next=`). Para quem tem a verificação em duas
  * etapas ativa, a senha leva ao passo do código (`?etapa=codigo` quando chega do login social).
  */
 export function LoginScreen() {
-  const t = useT(messages, 'LoginScreen');
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get('next'));
-  const socialError = oauthErrorMessage(params.get('erro'));
   const { user, isLoading } = useSession();
   const login = useLogin();
   const [step, setStep] = useState<'password' | 'code'>(params.get('etapa') === 'codigo' ? 'code' : 'password');
@@ -35,8 +31,8 @@ export function LoginScreen() {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<LoginInput>({ resolver: zodResolver(LoginInput), defaultValues: { email: '', password: '' } });
-  const emailField = register('email');
+  } = useForm<LocalLoginInput>({ resolver: zodResolver(LocalLoginInput), defaultValues: { username: '', password: '' } });
+  const usernameField = register('username');
   const passwordField = register('password');
 
   // Quem já está logado (ou acabou de entrar) não fica nesta tela.
@@ -58,9 +54,12 @@ export function LoginScreen() {
     );
   }
 
-  function submit(input: LoginInput) {
+  function submit(input: LocalLoginInput) {
     setExpired(null);
-    login.mutate(input, {
+    const username = input.username.trim();
+    const normalizedUsername = username.toLowerCase();
+    const email = normalizedUsername.includes('@') ? normalizedUsername : usernameIdentityEmail(normalizedUsername);
+    login.mutate({ email, password: input.password }, {
       onSuccess: (result) => {
         if ('twoFactorRequired' in result) setStep('code');
         else router.replace(next);
@@ -70,34 +69,26 @@ export function LoginScreen() {
 
   return (
     <div className="flex flex-col gap-5">
-      <AuthHeader title={t('titulo')} description={t('descricao')} />
+      <AuthHeader title="Entrar" description="Acesse suas inscrições e acompanhe seus campeonatos." />
 
       <form noValidate className="flex flex-col gap-4" onSubmit={handleSubmit(submit)}>
-        {login.isError ? <FormAlert>{errorMessage(login.error)}</FormAlert> : expired ? <FormAlert>{expired}</FormAlert> : socialError && <FormAlert>{socialError}</FormAlert>}
-        <Input label={t('email')} type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} error={errors.email?.message} {...emailField} />
+        {login.isError ? <FormAlert>Nome de usuário ou senha incorretos.</FormAlert> : expired ? <FormAlert>{expired}</FormAlert> : null}
+        <Input label="Nome de usuário" autoComplete="username" autoCapitalize="none" spellCheck={false} error={errors.username?.message} {...usernameField} />
         <div className="flex flex-col gap-1.5">
-          <Input label={t('senha')} type="password" autoComplete="current-password" error={errors.password?.message} {...passwordField} />
+          <Input label="Senha" type="password" autoComplete="current-password" error={errors.password?.message} {...passwordField} />
           <Link href="/recuperar-senha" className={`${textLink} self-end py-1 text-sm`}>
-            {t('esqueciSenha')}
+            Recuperar acesso por e-mail
           </Link>
         </div>
         <Button type="submit" size="lg" fullWidth loading={login.isPending}>
-          {t('entrar')}
+          Entrar
         </Button>
       </form>
 
-      <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-muted">
-        <span className="h-px flex-1 bg-border" aria-hidden />
-        {t('ou')}
-        <span className="h-px flex-1 bg-border" aria-hidden />
-      </div>
-
-      <SocialButtons next={next} onSignedIn={() => router.replace(next)} />
-
       <p className="text-center text-sm text-muted">
-        {t('semConta')}{' '}
+        Ainda não tem conta?{' '}
         <Link href={withNext('/cadastro', next)} className={textLink}>
-          {t('criarConta')}
+          Criar conta
         </Link>
       </p>
     </div>

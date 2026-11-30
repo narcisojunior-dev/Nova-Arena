@@ -24,7 +24,7 @@ export interface DbUser {
   nickname: string;
   password: string;
   emailVerified: boolean;
-  birthDate: string;
+  birthDate: string | null;
   avatarUrl: string | null;
   country: string | null;
   state: string | null;

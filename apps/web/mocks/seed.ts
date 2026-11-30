@@ -12,6 +12,7 @@ export const DEMO_PASSWORD = 'arena1234';
 
 export const DEMO_USERS = {
   superAdmin: 'u_rafael',
+  superAdminNarciso: 'u_narciso',
   admin: 'u_ana',
   organizer: 'u_camila',
   organizer2: 'u_diego',
@@ -239,7 +240,9 @@ export function buildSeed(): Db {
 
   const users: DbUser[] = [
     user(DEMO_USERS.superAdmin, 'Rafael', 'rafael@novaarena.gg', base, { roles: ['SUPER_ADMIN', 'ADMIN', 'PARTICIPANT'], twoFactorEnabled: true, bio: 'Dono da Nova Arena.' }),
-    user(DEMO_USERS.admin, 'Ana', 'ana@novaarena.gg', base, { roles: ['ADMIN', 'PARTICIPANT'], twoFactorEnabled: true }),
+    user(DEMO_USERS.superAdminNarciso, 'NarcisoJunior', 'narcisojuniordev@gmail.com', base, { roles: ['SUPER_ADMIN', 'ADMIN', 'PARTICIPANT'], twoFactorEnabled: false }),
+    // Conta de administração local solicitada para o protótipo sem backend.
+    user(DEMO_USERS.admin, 'Paulo', 'paulo666678886@gmail.com', base, { roles: ['SUPER_ADMIN', 'ADMIN', 'PARTICIPANT'], twoFactorEnabled: false }),
     user(DEMO_USERS.organizer, 'Camila', 'camila@novaarena.gg', base, {
       roles: ['ORGANIZER', 'PARTICIPANT'],
       verifiedOrganizer: true,

@@ -44,6 +44,8 @@ e2e/             Playwright (fixtures.ts tem `test`, `expect`, `loginAs`, `waitF
 ## Protótipo
 
 - Seletor **"Entrar como"** (canto inferior esquerdo): Bianca (participante), Lucas (capitão), Camila (organizadora verificada), Diego (organizador), Ana (admin), Rafael (super admin). Senha de todas as contas: `arena1234`.
+- Para a experiência local sem backend, `paulo666678886@gmail.com` e `narcisojuniordev@gmail.com` são super administradores. Eles podem conceder o papel de organizador pela área Admin › Organizadores; organizadores administram seus campeonatos, enquanto super administradores gerenciam o site. A senha de demonstração das contas seed é `arena1234`. O protótipo salva campeonatos no navegador; para compartilhar entre dispositivos ou registrar inscrições em uma base comum, será necessário um serviço de dados.
+- Na API real, o cadastro e o login usam nome de usuário e senha. Para compatibilidade com o modelo atual, o servidor grava um identificador interno terminado em `.invalid`; ele não envia e-mail. Contas seed continuam entrando pelos e-mails administrativos. O painel Admin real exige que cada administrador ative 2FA antes de gerenciar o site.
 - Os dados ficam no `localStorage` do navegador. "Reiniciar dados" volta ao seed (`mocks/seed.ts`).
 - `NEXT_PUBLIC_API_MOCK`: `all` (padrão local em dev/teste) · `none` · lista de módulos (`auth,games`). Builds de produção sempre usam a API real. Ver "Modos da API" abaixo.
 
@@ -73,6 +75,8 @@ DATABASE_URL=postgres://nova:nova@localhost:5432/nova_dev DATABASE_URL_UNPOOLED=
 pnpm --filter web seed:demo --reset   # os mesmos cenários do protótipo, no Postgres
 pnpm dev
 ```
+
+**Vercel com dados compartilhados:** conecte Postgres Neon e Upstash Redis ao projeto Vercel e cadastre as variáveis de produção descritas em `/.env.example` (no mínimo `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `QSTASH_TOKEN`, `NEXT_PUBLIC_SITE_URL`, `AUTH_JWT_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM` e `SEED_SUPER_ADMIN_EMAILS=paulo666678886@gmail.com,narcisojuniordev@gmail.com`). O build de produção aplica migrations e executa uma seed idempotente segura, que cria o catálogo inicial e essas contas sem apagar dados. Cada dono define a própria senha pelo fluxo de recuperação no e-mail e ativa 2FA antes de administrar o site. Não rode a seed de demonstração em produção.
 
 Sem `ABLY_API_KEY`, as páginas ao vivo mostram "Reconectando… atualizando a cada 10 s" (CT-10); sem `BLOB_READ_WRITE_TOKEN`, o envio de imagens responde 503; sem `RESEND_API_KEY`, os e-mails só aparecem no log do servidor; sem QStash, os jobs agendados ficam com o Cron (`GET /api/v1/cron/sweep` com o `CRON_SECRET`).
 

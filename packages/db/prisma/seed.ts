@@ -3,7 +3,7 @@
  *
  * Perfis (`SEED_PROFILE`):
  * - `dev` (padrão) e `staging`: catálogo + contas de demonstração.
- * - `production`: só o catálogo e o Super Admin de `SEED_SUPER_ADMIN_EMAIL` (sem conta de demonstração).
+ * - `production`: só o catálogo e os Super Admins em `SEED_SUPER_ADMIN_EMAILS` (sem contas de demonstração).
  *
  * As contas entram sem senha. Em `dev` e `staging`, `SEED_DEMO_PASSWORD` dá a mesma senha a todas as contas de
  * demonstração que ainda não têm senha (é como o E2E com a API real entra, issue #81). Em produção isso não
@@ -78,10 +78,16 @@ export async function seedUser(db: PrismaClient, u: SeedUser, passwordHash?: str
 export async function seed(db: PrismaClient, profile: Profile): Promise<{ games: number; users: number }> {
   await seedCatalog(db);
   if (profile === 'production') {
-    const email = process.env.SEED_SUPER_ADMIN_EMAIL;
-    if (!email) throw new Error('Em produção, defina SEED_SUPER_ADMIN_EMAIL (o e-mail do Super Admin).');
-    await seedUser(db, { email, nickname: 'SuperAdmin', roles: ['SUPER_ADMIN', 'ADMIN'] });
-    return { games: GAMES.length, users: 1 };
+    const emails = (process.env.SEED_SUPER_ADMIN_EMAILS ?? process.env.SEED_SUPER_ADMIN_EMAIL ?? '')
+      .split(',')
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean);
+    if (emails.length === 0) throw new Error('Em produção, defina SEED_SUPER_ADMIN_EMAILS com os e-mails dos Super Admins.');
+    for (const email of emails) {
+      const nickname = email.split('@')[0]?.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 20) || 'SuperAdmin';
+      await seedUser(db, { email, nickname, roles: ['SUPER_ADMIN', 'ADMIN'] });
+    }
+    return { games: GAMES.length, users: emails.length };
   }
   const demoPassword = process.env.SEED_DEMO_PASSWORD;
   if (demoPassword !== undefined && demoPassword.length < 8) throw new Error('SEED_DEMO_PASSWORD precisa de pelo menos 8 caracteres.');

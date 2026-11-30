@@ -26,4 +26,18 @@ if (!url) {
 }
 
 const result = spawnSync('pnpm', ['exec', 'prisma', 'migrate', 'deploy'], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
-process.exit(result.status ?? 1);
+if ((result.status ?? 1) !== 0) process.exit(result.status ?? 1);
+
+// A produção recebe apenas o catálogo e as contas iniciais de super administração. A seed é idempotente e
+// não carrega os dados de demonstração nem apaga dados existentes.
+if (process.env.VERCEL_ENV === 'production') {
+  const seeded = spawnSync('pnpm', ['exec', 'prisma', 'db', 'seed'], {
+    cwd: root,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+    env: { ...process.env, SEED_PROFILE: 'production' },
+  });
+  process.exit(seeded.status ?? 1);
+}
+
+process.exit(0);
