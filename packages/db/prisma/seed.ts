@@ -83,9 +83,13 @@ export async function seed(db: PrismaClient, profile: Profile): Promise<{ games:
       .map((email) => email.trim().toLowerCase())
       .filter(Boolean);
     if (emails.length === 0) throw new Error('Em produção, defina SEED_SUPER_ADMIN_EMAILS com os e-mails dos Super Admins.');
+    // Senha inicial opcional: só vale para conta que ainda não tem senha (o seed nunca troca uma existente).
+    const initialPassword = process.env.SEED_SUPER_ADMIN_PASSWORD;
+    if (initialPassword !== undefined && initialPassword.length < 8) throw new Error('SEED_SUPER_ADMIN_PASSWORD precisa de pelo menos 8 caracteres.');
+    const initialHash = initialPassword ? await hash(initialPassword, { memoryCost: 19_456, timeCost: 2, parallelism: 1 }) : undefined;
     for (const email of emails) {
       const nickname = email.split('@')[0]?.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 20) || 'SuperAdmin';
-      await seedUser(db, { email, nickname, roles: ['SUPER_ADMIN', 'ADMIN'] });
+      await seedUser(db, { email, nickname, roles: ['SUPER_ADMIN', 'ADMIN'] }, initialHash);
     }
     return { games: GAMES.length, users: emails.length };
   }
