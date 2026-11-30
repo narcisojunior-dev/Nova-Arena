@@ -36,7 +36,6 @@ export interface DbUser {
   verifiedOrganizer: boolean;
   twoFactorEnabled: boolean;
   /** Provedores de login social vinculados (protótipo: só para a tela de Segurança). */
-  oauthLinks?: { provider: 'google' | 'discord'; email: string | null; linkedAt: string }[];
   /** Outros aparelhos com sessão aberta (protótipo: só para a tela de Segurança). `undefined` = demonstração padrão. */
   otherDevices?: { id: string; device: string; ip: string | null; createdAt: string; lastUsedAt: string }[];
   gameAccounts: GameAccount[];

@@ -1,7 +1,6 @@
 'use client';
 
 import { Card, Skeleton } from '@nova/ui';
-import { Suspense } from 'react';
 import { useT } from '@/shared/i18n/react';
 import { PageContainer, PageHeader } from '@/shared/layout/AreaShell';
 import { isAdminUser, useSession } from '@/shared/session/useSession';
@@ -10,7 +9,6 @@ import { messages } from '../messages';
 import { ChangeEmailForm } from './ChangeEmailForm';
 import { ChangePasswordSection } from './ChangePasswordSection';
 import { DevicesSection } from './DevicesSection';
-import { LoginMethodsSection } from './LoginMethodsSection';
 import { TwoFactorSection } from './TwoFactorSection';
 
 /** `/minha-conta/seguranca`: e-mail da conta (e troca), jeitos de entrar, senha, aparelhos conectados e verificação em duas etapas (configurar, códigos de recuperação, desligar). */
@@ -36,12 +34,6 @@ export function SecurityPage() {
               <EmailStatus email={user.email} verified={user.emailVerified} />
               <ChangeEmailForm />
             </section>
-          </Card>
-          <Card>
-            {/* `useSearchParams` (retorno do provedor) precisa de Suspense. */}
-            <Suspense fallback={<Skeleton className="h-32 w-full" />}>
-              <LoginMethodsSection />
-            </Suspense>
           </Card>
           <Card>
             <ChangePasswordSection />

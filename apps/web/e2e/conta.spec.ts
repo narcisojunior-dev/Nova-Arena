@@ -209,16 +209,19 @@ test.describe('cadastro, verificação e login', () => {
     await expect(page).toHaveURL(/localhost:\d+\/$/);
   });
 
-  test('botões Google e Discord entram como a conta de demonstração e avisam que é simulado', async ({ page }) => {
-    test.skip(isRealApi, 'Login social de verdade: precisa das credenciais OAuth do Google e do Discord (sem elas, os botões não aparecem).');
-    await page.goto('/entrar');
-    await waitForApp(page);
-    await expect(page.getByRole('button', { name: 'Entrar com Discord' })).toBeVisible();
-    const google = page.getByRole('button', { name: 'Entrar com Google' });
-    await expect(google).toHaveAccessibleDescription(/Protótipo|simulado/i);
-    await google.click();
-    await expect(page).toHaveURL(/\/$/);
-    expect((await me(page))?.nickname).toBe('Bianca');
+  test('não há login com Google nem com Discord: só e-mail e senha', async ({ page }) => {
+    for (const path of ['/entrar', '/cadastro']) {
+      await page.goto(path);
+      await waitForApp(page);
+      await expect(page.getByRole('button', { name: 'Entrar', exact: true }).or(page.getByRole('button', { name: /Criar conta/ })).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: /Google/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /Discord/ })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: /Google|Discord/ })).toHaveCount(0);
+    }
+    // A rota de início do login social não existe mais.
+    if (!isRealApi) return;
+    const res = await page.request.get('/api/v1/auth/oauth/google', { maxRedirects: 0 });
+    expect(res.status()).toBe(404);
   });
 
   test('conta com verificação em duas etapas: a senha leva ao código, e o código abre a sessão (issue #95)', async ({ page }) => {

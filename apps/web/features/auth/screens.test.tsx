@@ -98,24 +98,19 @@ describe('LoginScreen', () => {
     search = 'next=https%3A%2F%2Fevil.example.com';
     const user = userEvent.setup();
     renderScreen(<LoginScreen />);
-    await user.click(screen.getByRole('button', { name: 'Entrar com Google' }));
-    const options = devLogin.mutate.mock.calls[0]?.[1] as { onSuccess: () => void };
-    options.onSuccess();
+    await user.type(screen.getByLabelText('E-mail'), 'bianca@novaarena.gg');
+    await user.type(screen.getByLabelText('Senha'), 'arena1234');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+    await waitFor(() => expect(login.mutate).toHaveBeenCalledTimes(1));
+    const options = login.mutate.mock.calls[0]?.[1] as { onSuccess: (r: unknown) => void };
+    options.onSuccess({});
     expect(router.replace).toHaveBeenCalledWith('/');
   });
 
-  it('os botões sociais entram como a conta de demonstração e dizem que é simulado', async () => {
-    const user = userEvent.setup();
+  it('não oferece entrar com Google nem com Discord', () => {
     renderScreen(<LoginScreen />);
-
-    const google = screen.getByRole('button', { name: 'Entrar com Google' });
-    expect(google).toHaveAccessibleDescription(/simulado/);
-    expect(screen.getByText('Protótipo')).toBeInTheDocument();
-
-    await user.click(google);
-    await user.click(screen.getByRole('button', { name: 'Entrar com Discord' }));
-    expect(devLogin.mutate).toHaveBeenCalledTimes(2);
-    expect(devLogin.mutate.mock.calls.map((c) => c[0])).toEqual(['u_bianca', 'u_bianca']);
+    expect(screen.queryByRole('button', { name: /Entrar com (Google|Discord)/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument();
   });
 });
 

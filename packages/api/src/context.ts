@@ -9,7 +9,6 @@ import type { Env } from './env';
 import { badRequest, fieldErrors, HttpProblem } from './errors';
 import type { Logger } from './logger';
 import type { BotCheck } from './auth/bot';
-import type { OAuthFactory } from './auth/oauth';
 import type { BreachCheck } from './auth/password-policy';
 import type { BlobStore } from './uploads/store';
 import type { Cache } from './cache';
@@ -33,8 +32,6 @@ export interface Dependencies {
   limiter: (env: Env) => RateLimiter;
   /** Envio de e-mail (padrão: `@nova/email`: Resend em produção, caixa de teste ou log fora dela). */
   mailer: (env: Env, log: Logger) => Mailer;
-  /** Login social (padrão: `arctic` com Google e Discord). */
-  oauth: OAuthFactory;
   /** Senha em vazamentos conhecidos (padrão: Have I Been Pwned por k-anonimato). */
   breached: BreachCheck;
   /** Robô no cadastro e na recuperação de senha (padrão: Vercel BotID). */

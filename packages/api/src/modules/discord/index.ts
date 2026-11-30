@@ -132,7 +132,7 @@ async function novaUserOf(db: PrismaClient, discordUserId: string): Promise<{ id
   return account && account.user.status === 'ACTIVE' ? { id: account.user.id, nickname: account.user.nickname } : null;
 }
 
-const linkAccountText = (site: string) => `Sua conta do Discord ainda não está ligada a uma conta da Nova Arena. Entre em ${site}/minha-conta/seguranca e use **Vincular Discord**; depois é só repetir o comando.`;
+const linkAccountText = (_site: string) => 'Sua conta do Discord não está ligada a uma conta da Nova Arena. O login com Discord foi desativado, então este comando não funciona para você por enquanto.';
 
 /** Campeonatos ligados a este servidor (no servidor); em mensagem direta, todos os da pessoa. */
 async function scopeOf(db: PrismaClient, guildId: string | undefined): Promise<string[] | undefined> {

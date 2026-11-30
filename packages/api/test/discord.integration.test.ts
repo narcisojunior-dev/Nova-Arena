@@ -135,7 +135,7 @@ describe.skipIf(!url)('bot do Discord (Postgres)', () => {
 
     expect(await say(command('vincular', { discordId: discordOf('dono'), permissions: MANAGE_GUILD }, { code, guild: false }))).toMatch(/dentro do canal/);
     expect(await say(command('vincular', { discordId: discordOf('dono'), permissions: '0' }, { code }))).toMatch(/Gerenciar servidor/);
-    expect(await say(command('vincular', { discordId: 'desconhecido', permissions: MANAGE_GUILD }, { code }))).toMatch(/Vincular Discord/);
+    expect(await say(command('vincular', { discordId: 'desconhecido', permissions: MANAGE_GUILD }, { code }))).toMatch(/não está ligada/);
     expect(await say(command('vincular', { discordId: discordOf('a'), permissions: MANAGE_GUILD }, { code }))).toMatch(/Só a organização/);
     expect(await say(command('vincular', { discordId: discordOf('mod'), permissions: MANAGE_GUILD }, { code }))).toMatch(/Só a organização/);
     expect(await say(command('vincular', { discordId: discordOf('dono'), permissions: MANAGE_GUILD }, { code: 'NA-ERRA-DO00' }))).toMatch(/inválido ou vencido/);
@@ -175,7 +175,7 @@ describe.skipIf(!url)('bot do Discord (Postgres)', () => {
     expect(body.data?.flags).toBe(64);
     expect(body.data?.content).toMatch(/Sua próxima partida/);
     expect(body.data?.content).toMatch(/<t:\d+:F>/);
-    expect(await say(command('proxima', { discordId: 'desconhecido' }))).toMatch(/Vincular Discord/);
+    expect(await say(command('proxima', { discordId: 'desconhecido' }))).toMatch(/não está ligada/);
     expect(await say(command('checkin', { discordId: discordOf('dono') }))).toMatch(/não tem check-in aberto/);
 
     // A janela abre 30 min antes e fecha 10 min antes: a partida está a 20 min.

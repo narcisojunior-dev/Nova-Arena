@@ -253,8 +253,6 @@ valor foi reaproveitado em outro.
 | `SENTRY_AUTH_TOKEN` | Sentry → Auth Tokens → revogar e criar (escopo de upload de *source maps*) | build sem *source maps* até trocar |
 | `ABLY_API_KEY` | Ably → API Keys → criar nova com as mesmas capacidades, revogar a antiga | conexões abertas caem e reconectam (tokens novos) |
 | `AUTH_JWT_SECRET` | `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` | **todas as sessões caem** (todo mundo entra de novo); quem tinha o segredo podia forjar sessão de qualquer um — revise a auditoria do período |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud Console → Credenciais → *Reset secret* | login com Google falha entre a troca e o redeploy |
-| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | Discord Developer Portal → OAuth2 → *Reset Secret* | idem, para o Discord |
 | `LOBBY_ENCRYPTION_KEY` | **Não basta trocar:** os códigos de sala salvos ficam ilegíveis. Gere a nova, faça deploy e peça à organização dos campeonatos ativos que cadastre de novo os códigos de sala | códigos de sala antigos perdidos |
 | `TWO_FACTOR_ENCRYPTION_KEY` | **Trocar invalida o 2FA de todas as contas.** Só se vazou de fato; depois do redeploy, cada Admin configura o 2FA de novo (o acesso ao painel exige) | Admins sem painel até reconfigurar |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | `npx web-push generate-vapid-keys` | as inscrições de push existentes deixam de valer; o app pede de novo |

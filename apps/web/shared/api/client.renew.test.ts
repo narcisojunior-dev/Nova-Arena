@@ -26,13 +26,13 @@ describe('renovação da sessão', () => {
       .mockResolvedValueOnce(json(401, { type: 'about:blank', title: 'Entre', status: 401 }))
       .mockResolvedValueOnce(json(200, me))
       .mockResolvedValueOnce(json(200, { ok: true }));
-    await expect(api.get('/me/oauth')).resolves.toEqual({ ok: true });
-    expect(fetchMock.mock.calls.map((c) => String(c[0]))).toEqual(['/api/v1/me/oauth', '/api/v1/auth/refresh', '/api/v1/me/oauth']);
+    await expect(api.get('/me/devices')).resolves.toEqual({ ok: true });
+    expect(fetchMock.mock.calls.map((c) => String(c[0]))).toEqual(['/api/v1/me/devices', '/api/v1/auth/refresh', '/api/v1/me/devices']);
   });
 
   it('refresh recusado: devolve o 401 original, sem laço', async () => {
     fetchMock.mockResolvedValueOnce(json(401, { type: 'about:blank', title: 'Entre na sua conta para continuar.', status: 401 })).mockResolvedValueOnce(json(401, {}));
-    await expect(api.get('/me/oauth')).rejects.toMatchObject({ status: 401 });
+    await expect(api.get('/me/devices')).rejects.toMatchObject({ status: 401 });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
