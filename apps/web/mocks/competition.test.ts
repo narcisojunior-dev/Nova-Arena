@@ -209,11 +209,12 @@ describe('CT-06 (reduzido): grupos BR → mata-mata → final BR, pela API', () 
     expect(preview.qualified).toHaveLength(8);
     expect(preview.eliminated).toHaveLength(4);
     expect((await call('POST', `/stages/${S1}/advance`)).status).toBe(200);
-    expect((await call('POST', `/stages/${S1}/advance`)).code).toBe('ALREADY_ADVANCED');
 
     // Fase 2: mata-mata até sobrarem 2 finalistas.
     expect(Bracket.parse((await call('GET', `/stages/${S2}/bracket`)).data).state).toBe('PREVIEW');
     expect((await call('POST', `/stages/${S2}/confirm`)).status).toBe(200);
+    // Enquanto a fase seguinte é só prévia dá para refazer o avanço; confirmada, não mais.
+    expect((await call('POST', `/stages/${S1}/advance`)).code).toBe('ALREADY_ADVANCED');
     await playDuels(S2);
     const s2 = Bracket.parse((await call('GET', `/stages/${S2}/bracket`)).data);
     expect(s2.complete).toBe(true);

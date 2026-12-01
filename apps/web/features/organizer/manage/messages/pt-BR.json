@@ -410,7 +410,8 @@
     "destravarConfirmar": "Destravar chave",
     "destravarDica": "O motivo fica na auditoria do campeonato.",
     "destravada": "Chave destravada",
-    "erroDestravar": "Não foi possível destravar"
+    "erroDestravar": "Não foi possível destravar",
+    "refazerAvanco": "Refazer avanço"
   },
   "StagesTab": {
     "vazioTitulo": "Nenhuma fase montada",

@@ -132,9 +132,9 @@ async function planAdvance(c: AppContext, stage: StageRow): Promise<AdvancePlan>
   const view = toStage(stage);
   const qualification = toEngineQualification(view);
   if (!nextRow || !qualification) throw conflict('Esta é a última fase. Use "Encerrar campeonato".', 'LAST_STAGE');
-  if (stage.status === 'COMPLETED') throw conflict('Esta fase já foi avançada.', 'ALREADY_ADVANCED');
   if (!isStageComplete(run.structure, run.state)) throw conflict('Ainda há partidas sem resultado nesta fase.', 'STAGE_INCOMPLETE');
   const next = (await stageWithTournament(db, nextRow.id)) as StageRow;
+  // Fase já avançada pode avançar de novo (ex.: a organização trocou a fase seguinte) enquanto a próxima não for confirmada.
   if (next.confirmedAt) throw conflict('A próxima fase já começou.', 'ALREADY_ADVANCED');
   const nextView: Stage = toStage(next);
 
@@ -195,12 +195,15 @@ stages.post('/stages/:id/advance', async (c) => {
   const db = c.get('deps').db();
   await withAudit(db, await auditCtx(c), async (tx) => {
     await lockStage(tx, stage.id);
-    // Dois cliques ao mesmo tempo: só um avança.
-    const { count } = await tx.stage.updateMany({ where: { id: stage.id, status: { not: 'COMPLETED' } }, data: { status: 'COMPLETED' } });
-    if (count === 0) throw conflict('Esta fase já foi avançada.', 'ALREADY_ADVANCED');
+    // Dois cliques ao mesmo tempo, ou a próxima fase confirmada no meio do caminho: não avança.
+    const nextNow = await tx.stage.findUniqueOrThrow({ where: { id: plan.next.id }, select: { confirmedAt: true } });
+    if (nextNow.confirmedAt) throw conflict('A próxima fase já começou.', 'ALREADY_ADVANCED');
+    await tx.stage.update({ where: { id: stage.id }, data: { status: 'COMPLETED' } });
     // A próxima fase fica como prévia (chave não confirmada): a organização ainda pode ajustar e confirmar.
-    await persistStagePlayers(tx, t.id, plan.players);
     await clearRun(tx, plan.next.id);
+    // Avanço refeito: os jogadores de fase individual da vez anterior saem, e só os classificados de agora ficam.
+    await tx.registration.deleteMany({ where: { tournamentId: t.id, status: 'STAGE_ENTRANT', id: { notIn: plan.players.map((p) => p.id) } } });
+    await persistStagePlayers(tx, t.id, plan.players);
     const state = createStageState();
     await tx.stage.update({ where: { id: plan.next.id }, data: { engineSnapshot: snapshotOf(plan.structure, state), randomSeed: plan.structure.seedUsed, confirmedAt: null, unlocked: false } });
     await projectRun(tx, plan.next.id, { structure: plan.structure, state });

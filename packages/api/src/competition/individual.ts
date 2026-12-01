@@ -32,7 +32,8 @@ interface Squad {
 /** Titulares de cada inscrição de squad (jogadores com conta que confirmaram e convidados da organização). */
 async function loadSquads(db: Db, registrationIds: string[]): Promise<Map<string, Squad>> {
   const rows = await db.registration.findMany({
-    where: { id: { in: registrationIds }, teamId: { not: null } },
+    // Squad de jogadores (com `teamId`) ou cadastrado pela organização (só convidados): inscrição solo não tem elenco.
+    where: { id: { in: registrationIds } },
     select: {
       id: true,
       members: { where: { isSub: false, confirmedAt: { not: null } }, orderBy: [{ isCaptain: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }], select: { userId: true, user: { select: { nickname: true } } } },

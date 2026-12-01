@@ -89,7 +89,10 @@ async function uniqueSlug(db: Db, base: string, exceptId?: string): Promise<stri
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const date = (v: string | null | undefined) => (v ? new Date(v) : null);
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
-const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Igualdade de JSON sem depender da ordem das chaves (o Postgres reordena as chaves do JSONB). */
+const sortKeys = (value: unknown): unknown =>
+  Array.isArray(value) ? value.map(sortKeys) : value !== null && typeof value === 'object' ? Object.fromEntries(Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, sortKeys(v)])) : value;
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b));
 
 export async function loadTournament(db: Db, idOrSlug: string): Promise<TournamentRow> {
   const t = await db.tournament.findUnique({ where: isUuid(idOrSlug) ? { id: idOrSlug } : { slug: idOrSlug }, include: tournamentInclude });

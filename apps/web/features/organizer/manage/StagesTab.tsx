@@ -86,6 +86,8 @@ function StagePanel({ tournament, stage, prev, next, game, perms, onGoToMatches,
 
   const closed = tournament.status === 'FINISHED' || tournament.status === 'ARCHIVED' || tournament.status === 'CANCELLED';
   const canAct = perms.canManage && !closed && stage.status !== 'COMPLETED';
+  // Fase já avançada: dá para refazer o avanço enquanto a próxima ainda é só prévia (ex.: a organização trocou a fase seguinte).
+  const canRedo = perms.canManage && !closed && stage.status === 'COMPLETED' && next?.status === 'PENDING';
   const pending = pendingMatches(bracket.matches);
   const played = playedCount(bracket.matches);
   const total = bracket.matches.filter((m) => m.status !== 'CANCELLED').length;
@@ -268,6 +270,11 @@ function StagePanel({ tournament, stage, prev, next, game, perms, onGoToMatches,
             {canAct && next && (
               <Button disabled={!bracket.complete} iconLeft={<ArrowRight className="size-4" aria-hidden />} onClick={() => setDialog('advance')} aria-describedby={`avanco-${stage.id}`}>
                 {t('avancar')}
+              </Button>
+            )}
+            {canRedo && (
+              <Button variant="secondary" iconLeft={<ArrowRight className="size-4" aria-hidden />} onClick={() => setDialog('advance')}>
+                {t('refazerAvanco')}
               </Button>
             )}
             {canAct && !next && tournament.status === 'IN_PROGRESS' && (

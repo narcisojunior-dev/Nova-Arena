@@ -830,7 +830,6 @@ function advancePreview(stageId: string, opts: { persist?: boolean } = {}): Adva
   const next = tournament.stages.find((s) => s.order === stage.order + 1);
   const qualification = toEngineQualification(stage);
   if (!next || !qualification) throw conflict('Esta é a última fase. Use "Encerrar campeonato".', 'LAST_STAGE');
-  if (stage.status === 'COMPLETED') throw conflict('Esta fase já foi avançada.', 'ALREADY_ADVANCED');
   if (!isStageComplete(run.structure, run.state)) throw conflict('Ainda há partidas sem resultado nesta fase.', 'STAGE_INCOMPLETE');
 
   const { rules } = scoringOf(tournament, stage);
@@ -859,6 +858,8 @@ function advancePreview(stageId: string, opts: { persist?: boolean } = {}): Adva
   // A prévia da próxima fase fica guardada como chave não confirmada: o organizador ainda pode ajustar e confirmar.
   if (opts.persist) {
     removeRun(next.id);
+    // Avanço refeito: sai o jogador de fase individual da vez anterior.
+    db().registrations = db().registrations.filter((r) => !(r.tournamentId === tournament.id && r.status === 'STAGE_ENTRANT' && !(expanded?.players ?? []).some((p) => p.id === r.id)));
     for (const player of expanded?.players ?? []) if (!db().registrations.some((r) => r.id === player.id)) db().registrations.push({ ...player, tournamentId: tournament.id });
     putRun(newRun(next.id, tournament.id, preview.next, false));
     next.randomSeed = preview.next.seedUsed;

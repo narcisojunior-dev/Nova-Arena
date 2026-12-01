@@ -94,7 +94,6 @@ describe.skipIf(!url)('avanço de fase e encerramento (Postgres)', { timeout: 60
     const advanced = await h.call('dono', `/stages/${s1}/advance`, { method: 'POST' });
     expect(advanced.status, advanced.detail).toBe(200);
     expect(AdvancePreview.parse(advanced.data).next.matches.every((m) => /^[0-9a-f-]{36}$/.test(m.id))).toBe(true);
-    expect((await h.call('dono', `/stages/${s1}/advance`, { method: 'POST' })).code).toBe('ALREADY_ADVANCED');
     expect(h.realtime.events.some((e) => e.event.type === 'stage.advanced')).toBe(true);
     // Eliminados com conta são avisados.
     for (const e of preview.eliminated) {
@@ -106,6 +105,8 @@ describe.skipIf(!url)('avanço de fase e encerramento (Postgres)', { timeout: 60
     expect(Bracket.parse((await h.call(null, `/stages/${s2}/bracket`)).data).state).toBe('NONE');
     expect(Bracket.parse((await h.call('dono', `/stages/${s2}/bracket`)).data).state).toBe('PREVIEW');
     expect((await h.call('dono', `/stages/${s2}/confirm`, { method: 'POST' })).status).toBe(200);
+    // Enquanto a fase seguinte é só prévia dá para refazer o avanço; confirmada, não mais.
+    expect((await h.call('dono', `/stages/${s1}/advance`, { method: 'POST' })).code).toBe('ALREADY_ADVANCED');
     await playDuels(s2);
     const b2 = await bracketOf(s2);
     expect(b2.complete).toBe(true);

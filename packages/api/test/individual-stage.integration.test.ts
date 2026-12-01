@@ -202,4 +202,90 @@ describe.skipIf(!url)('fase individual a partir de squads (Postgres)', { timeout
     expect(finish.status, finish.detail).toBe(200);
     expect(Podium.parse(finish.data).places[0]?.name).toBe(first?.name);
   });
+  it('avanço refeito: a fase seguinte vira semifinal (MD1) e final (MD3) em Contra Squad 4v4 e os jogadores solo saem', async () => {
+    const game = await h.db.game.create({
+      data: {
+        slug: `in-redo-${Date.now().toString(36)}`,
+        name: 'Jogo refeito',
+        icon: '🔥',
+        modes: {
+          create: [
+            { name: 'Squad', teamSize: 4, matchType: 'BATTLE_ROYALE', maxLobbySize: 12 },
+            { name: 'Solo', teamSize: 1, matchType: 'BATTLE_ROYALE', maxLobbySize: 48 },
+            { name: 'Contra Squad 4v4', teamSize: 4, maxSubs: 1, matchType: 'TEAM_VS_TEAM' },
+          ],
+        },
+        scoringModels: {
+          create: [
+            { name: 'FF 3/5', matchType: 'BATTLE_ROYALE', rules: RULES as never, tiebreakers: BR_TB as never, isDefault: true },
+            { name: 'CS vitória 3', matchType: 'TEAM_VS_TEAM', rules: [{ type: 'OUTCOME', win: 3, draw: 0, loss: 0 }] as never, tiebreakers: ['points', 'wins', 'scoreDiff', 'headToHead', 'draw'] as never, isDefault: true },
+          ],
+        },
+      },
+      include: { modes: true, scoringModels: true },
+    });
+    const mode = (name: string) => game.modes.find((m) => m.name === name) as (typeof game.modes)[number];
+    const model = (matchType: string) => game.scoringModels.find((m) => m.matchType === matchType) as (typeof game.scoringModels)[number];
+
+    const t = await h.db.tournament.create({
+      data: {
+        slug: `in-redo-${Date.now().toString(36)}-t`,
+        name: 'Copa refeita',
+        gameId: game.id,
+        gameModeId: mode('Squad').id,
+        ownerId: h.id('dono'),
+        status: 'REGISTRATION_CLOSED',
+        participantType: 'TEAM',
+        maxParticipants: 12,
+        checkInConfig: { enabled: false, opensMinutesBefore: 30, closesMinutesBefore: 10, requireAllMembers: false },
+      },
+    });
+    const stage1 = await h.db.stage.create({
+      data: { tournamentId: t.id, order: 1, name: 'Squads em BR', format: 'BATTLE_ROYALE', scoringModelId: model('BATTLE_ROYALE').id, config: StageConfig.parse({ drops: 2, lobbySize: 12 }) as never, qualification: { type: 'TOP_N_OVERALL', n: 4, repechage: 0 }, tiebreakers: BR_TB as never, seeding: 'RANDOM' },
+    });
+    const stage2 = await h.db.stage.create({
+      data: { tournamentId: t.id, order: 2, name: 'Final solo', format: 'BATTLE_ROYALE', scoringModelId: model('BATTLE_ROYALE').id, config: StageConfig.parse({ drops: 2, lobbySize: 16, gameModeId: mode('Solo').id }) as never, tiebreakers: BR_TB as never, seeding: 'RANDOM' },
+    });
+
+    // 5 squads de convidados (4 titulares cada): os 4 melhores avançam.
+    const regIds = await h.register(t.id, ['A', 'B', 'C', 'D', 'E'].map((n) => ({ name: `Squad ${n}` })));
+    for (const [i, id] of regIds.entries()) for (let k = 1; k <= 4; k += 1) await h.db.registrationGuest.create({ data: { registrationId: id, tournamentId: t.id, name: `S${i}J${k}` } });
+    expect((await h.call('dono', `/stages/${stage1.id}/generate`, { method: 'POST', body: { seeding: 'RANDOM', seed: 'redo' } })).status).toBe(200);
+    expect((await h.call('dono', `/stages/${stage1.id}/confirm`, { method: 'POST' })).status).toBe(200);
+    await playLobbies(stage1.id, (i) => 8 - i);
+
+    // 1º avanço: a fase 2 é solo, com os 16 jogadores gravados.
+    expect((await h.call('dono', `/stages/${stage1.id}/advance`, { method: 'POST' })).status).toBe(200);
+    expect(await h.db.registration.count({ where: { tournamentId: t.id, status: 'STAGE_ENTRANT' } })).toBe(16);
+
+    // A organização troca a fase 2: semifinal em Contra Squad 4v4 (MD1) e uma final (MD3).
+    const detail = (await h.call('dono', `/organizer/tournaments/${t.id}`)).data as { stages: Record<string, unknown>[] };
+    const semi = { ...detail.stages[1], name: 'Semifinal', format: 'TEAM_VS_TEAM', scoringModelId: model('TEAM_VS_TEAM').id, config: { ...StageConfig.parse({ bestOf: 1, gameModeId: mode('Contra Squad 4v4').id }) }, qualification: { type: 'WINNERS', n: 2, repechage: 0 }, tiebreakers: ['points', 'wins', 'scoreDiff', 'headToHead', 'draw'], seeding: 'RANDOM' };
+    const final = { name: 'Final', format: 'TEAM_VS_TEAM', scoringModelId: model('TEAM_VS_TEAM').id, config: StageConfig.parse({ bestOf: 3, gameModeId: mode('Contra Squad 4v4').id }), qualification: null, tiebreakers: ['points', 'wins', 'scoreDiff', 'headToHead', 'draw'], seeding: 'RANDOM' };
+    const edit = await h.call('dono', `/tournaments/${t.id}`, { method: 'PATCH', body: { stages: [detail.stages[0], semi, final] } });
+    expect(edit.status, edit.detail).toBe(200);
+
+    // Sem o avanço refeito, a semifinal ainda guardaria a prévia solo antiga.
+    const again = await h.call('dono', `/stages/${stage1.id}/advance`, { method: 'POST' });
+    expect(again.status, again.detail).toBe(200);
+    const next = AdvancePreview.parse(again.data).next;
+    expect(next.entrants.map((e) => e.name).sort()).toEqual(AdvancePreview.parse(again.data).qualified.map((q) => q.name).sort());
+    expect(next.entrants).toHaveLength(4);
+    // Os jogadores individuais da vez anterior saíram; ninguém dos 4 squads (nem dos 5) mudou.
+    expect(await h.db.registration.count({ where: { tournamentId: t.id, status: 'STAGE_ENTRANT' } })).toBe(0);
+    expect(await h.db.registration.count({ where: { tournamentId: t.id, status: 'CONFIRMED' } })).toBe(5);
+    // 4 squads, mata-mata: 2 semifinais jogadas em MD1.
+    const duels = next.matches.filter((m) => m.kind === 'DUEL');
+    expect(duels).toHaveLength(2);
+    expect(duels.every((m) => m.bestOf === 1)).toBe(true);
+    const stages = await h.db.stage.findMany({ where: { tournamentId: t.id }, orderBy: { order: 'asc' }, select: { name: true, format: true, config: true, status: true } });
+    expect(stages.map((s) => s.name)).toEqual(['Squads em BR', 'Semifinal', 'Final']);
+    expect((stages[2]?.config as { bestOf: number }).bestOf).toBe(3);
+    expect(stages[0]?.status).toBe('COMPLETED');
+
+    // Depois que a semifinal é confirmada, o avanço não refaz mais.
+    expect((await h.call('dono', `/stages/${stage2.id}/confirm`, { method: 'POST' })).status).toBe(200);
+    const late = await h.call('dono', `/stages/${stage1.id}/advance`, { method: 'POST' });
+    expect(late.status).toBe(409);
+  });
 });
