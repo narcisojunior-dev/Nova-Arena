@@ -17,7 +17,9 @@ export interface CreateDbOptions {
 export function createDb(options: CreateDbOptions = {}): PrismaClient {
   const connectionString = options.connectionString ?? process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL não definida.');
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString, max: options.max ?? 5 }) });
+  // Transação interativa com vários comandos (ex.: lançar o resultado de uma queda) passa dos 5 s padrão
+  // quando o banco fica numa região distante das funções.
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString, max: options.max ?? 5 }), transactionOptions: { maxWait: 10_000, timeout: 30_000 } });
 }
 
 const globalForDb = globalThis as unknown as { novaDb?: PrismaClient };
