@@ -28,7 +28,8 @@
     "perfil": "Perfil",
     "idsDeJogo": "IDs de jogo",
     "idsDescricao": "Os campeonatos pedem o seu ID no jogo para a inscrição. Ele não aparece no seu perfil público: só a organização dos campeonatos em que você se inscreve consegue ver.",
-    "queroSerOrganizador": "Quero ser organizador"
+    "queroSerOrganizador": "Quero ser organizador",
+    "aparencia": "Aparência"
   },
   "avatarImage": {
     "naoEImagem": "Este arquivo não é uma imagem. Escolha uma foto em JPG, PNG ou WebP.",
@@ -264,5 +265,12 @@
     "bloqueadaAdmin": "Você é administrador: a área de administração fica bloqueada até a verificação em duas etapas estar ativa.",
     "opcional": "Ela é obrigatória para administradores e opcional para as demais contas.",
     "ativarDuasEtapas": "Ativar verificação em duas etapas"
+  },
+  "PaletteSection": {
+    "descricao": "Escolha a cor do sistema para você. A escolha vale neste navegador e não muda o que as outras pessoas veem.",
+    "legenda": "Cor do tema",
+    "verde": "Verde",
+    "azul": "Azul",
+    "emUso": "Em uso"
   }
 }

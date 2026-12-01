@@ -3,9 +3,10 @@
 import { Card, Skeleton } from '@nova/ui';
 import { PageContainer, PageHeader } from '@/shared/layout/AreaShell';
 import { useT } from '@/shared/i18n/react';
-import { isOrganizerUser, useSession } from '@/shared/session/useSession';
+import { isAdminUser, isOrganizerUser, useSession } from '@/shared/session/useSession';
 import { GameAccountsSection } from './GameAccountsSection';
 import { OrganizerRequestSection } from './OrganizerRequestSection';
+import { PaletteSection } from './PaletteSection';
 import { messages } from './messages';
 import { ProfileForm } from './ProfileForm';
 
@@ -49,6 +50,17 @@ export function AccountPage() {
                 <GameAccountsSection key={user.id} user={user} />
               </section>
             </Card>
+
+            {isAdminUser(user) && (
+              <Card>
+                <section aria-labelledby="conta-aparencia" className="flex flex-col gap-4">
+                  <h2 id="conta-aparencia" className="text-lg">
+                    {t('aparencia')}
+                  </h2>
+                  <PaletteSection />
+                </section>
+              </Card>
+            )}
 
             {!isOrganizerUser(user) && (
               <Card>

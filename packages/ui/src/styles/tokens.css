@@ -113,6 +113,9 @@
   --gradient-hero: linear-gradient(135deg, #065f46 0%, #15803d 55%, #16a34a 100%);
   --gradient-gold: linear-gradient(135deg, #facc15 0%, #f59e0b 100%);
   --gradient-glass: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(240, 253, 244, 0.75));
+  /* Amostras do seletor de cor em Minha conta: fixas, para cada opção mostrar a sua cor mesmo com a outra em uso. */
+  --swatch-green: linear-gradient(135deg, #065f46 0%, #15803d 55%, #16a34a 100%);
+  --swatch-blue: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 55%, #2563eb 100%);
 
   color-scheme: light;
 }
@@ -190,6 +193,91 @@
   --accent-soft-text: #d1fae5;
   --chrome-bg: #052e22;
   --chrome-text: #ecfdf5;
+}
+
+/*
+ * Paleta "Nova Blue": alternativa ao verde, escolhida em Minha conta por quem administra (data-palette no <html>).
+ * Troca só as cores de marca e os tons frios do fundo; a logo e as cores de estado (erro, aviso, info) ficam iguais.
+ */
+[data-palette='blue'] {
+  --color-primary-50: #eff6ff;
+  --color-primary-100: #dbeafe;
+  --color-primary-500: #3b82f6;
+  --color-primary-600: #2563eb;
+  --color-primary-700: #1d4ed8;
+  --color-primary-900: #1e3a8a;
+
+  --bg: #f8fafc;
+  --surface-2: #eff6ff;
+  --border: #e2e8f0;
+  --neutral-soft: #edf2f7;
+
+  --primary: #1d4ed8; /* texto branco sobre ele: 6,7:1 */
+  --primary-hover: #1e40af;
+  --primary-text: #1d4ed8;
+  --primary-soft: #dbeafe;
+  --primary-soft-text: #1e3a8a;
+
+  --shadow-sm: 0 1px 2px rgba(30, 58, 138, 0.06);
+  --shadow-md: 0 4px 16px rgba(30, 58, 138, 0.1);
+  --shadow-lg: 0 12px 32px rgba(30, 58, 138, 0.16);
+  --shadow-glow: 0 0 0 4px rgba(59, 130, 246, 0.25);
+  --gradient-hero: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 55%, #2563eb 100%);
+  --gradient-glass: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(239, 246, 255, 0.75));
+}
+[data-palette='blue'] [data-area='organizer'],
+[data-palette='blue'][data-area='organizer'] {
+  --accent: #0369a1;
+  --accent-hover: #075985;
+  --accent-soft: #e0f2fe;
+  --accent-soft-text: #0c4a6e;
+  --accent-detail: #0ea5e9;
+}
+[data-palette='blue'] [data-area='admin'],
+[data-palette='blue'][data-area='admin'] {
+  --accent: #1e3a8a;
+  --accent-hover: #172554;
+  --accent-soft: #dbeafe;
+  --accent-soft-text: #1e3a8a;
+  --chrome-bg: #1e3a8a;
+  --chrome-text: #eff6ff;
+}
+
+[data-theme='dark'][data-palette='blue'] {
+  --bg: #070f1e;
+  --surface: #0e1b33;
+  --surface-2: #13254a;
+  --border: #1e3358;
+  --border-strong: #5f7fae;
+  --text: #eff6ff;
+  --text-muted: #a6b6cf;
+  --logo-ink: #eff6ff;
+  --text-on-accent: #0b1b3d;
+
+  --primary: #60a5fa;
+  --primary-hover: #93c5fd;
+  --primary-text: #60a5fa;
+  --primary-soft: #1e3a8a;
+  --primary-soft-text: #dbeafe;
+
+  --neutral-soft: #17263f;
+  --gradient-glass: linear-gradient(180deg, rgba(14, 27, 51, 0.9), rgba(7, 15, 30, 0.8));
+}
+[data-theme='dark'][data-palette='blue'] [data-area='organizer'],
+[data-theme='dark'][data-palette='blue'][data-area='organizer'] {
+  --accent: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --accent-soft: #0c4a6e;
+  --accent-soft-text: #e0f2fe;
+}
+[data-theme='dark'][data-palette='blue'] [data-area='admin'],
+[data-theme='dark'][data-palette='blue'][data-area='admin'] {
+  --accent: #60a5fa;
+  --accent-hover: #93c5fd;
+  --accent-soft: #1e3a8a;
+  --accent-soft-text: #dbeafe;
+  --chrome-bg: #0b1d4a;
+  --chrome-text: #eff6ff;
 }
 
 @media (prefers-reduced-motion: reduce) {
